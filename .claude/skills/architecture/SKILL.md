@@ -27,7 +27,7 @@ src/
       HeroPath.Modules.Game.UI/      RCL: StartPage, PlayPage, EditorPage (routes /editor and /editor/{LevelId}, hosts LevelEditor from Levels.UI, decision D3 of M5), HeroBadge, HeroFigure, BlockPalette, ProgramEditor, BlockList, ProgramBlock, DropZone, ControlBar, MessageBox, ItemCounter, SuccessConfetti, ShortcutHelp, GameModuleExtensions, Services/ (ProgramDragState), Resources/
   Hosts/
     HeroPath.Web/                    Blazor WASM host: Program.cs, App.razor (router), index.html, web platform services
-    HeroPath.Maui/                   (later, do not create)
+    HeroPath.Maui/                   MAUI Android host (M7 S1), NOT in HeroPath.slnx (build by project path, net10.0-android only): MauiProgram, MainPage.xaml (BlazorWebView), Components/Routes.razor, wwwroot/index.html, Services/ (placeholder platform services until M7 S3), Platforms/Android; references only the three .UI projects
 tests/
   HeroPath.Shared.Tests/             xUnit + bUnit for Shared and Shared.UI (LanguageService, LanguageSwitcher, ConfirmDialog)
   HeroPath.Modules.Levels.Tests/     xUnit + bUnit for Levels and Levels.UI
