@@ -16,7 +16,7 @@ Docs: `docs/Architektur C4.md` §4.1 (components), §4.3 (MAUI rules), §5 (Play
 5. Static assets from an RCL: `_content/<AssemblyName>/...` (e.g. `_content/HeroPath.Shared.UI/css/theme.css`).
 6. Interactive elements and state carriers get a `data-testid` (`palette-right`, `control-play`, `status` with `data-state`) for E2E tests. Shell ids: `app-title` (the single `<h1>` in `MainLayout`, which `FocusOnNavigate Selector="h1"` relies on, so pages must not add another h1), `language-de` / `language-en` (`aria-pressed` marks the active one), `sound-toggle` (`aria-pressed`, icons `sound-icon-on|off`).
 7. No CDN links. Fonts, icons and graphics are local.
-8. The MAUI host `Hosts/HeroPath.Maui` (M7) follows the same rules as the web host: no own pages, `Routes.razor` mirrors `App.razor`, platform services behind the `Shared` contracts. It is not in `HeroPath.slnx`; build it with `dotnet build src/Hosts/HeroPath.Maui -f net10.0-android`.
+8. The MAUI host `Hosts/HeroPath.Maui` (M7) follows the same rules as the web host: no own pages, `Routes.razor` mirrors `App.razor` and in addition initialises the stored language, sound setting and custom levels inside the BlazorWebView scope (it has its own service scope, so the web host's startup on the root provider would fill other scoped instances), platform services behind the `Shared` contracts (storage in files, export through the share sheet, sound through a copy of `sound.js`, keyboard shortcuts silent on touch). It is not in `HeroPath.slnx`; build it with `dotnet build src/Hosts/HeroPath.Maui -f net10.0-android`.
 
 ## Component structure
 

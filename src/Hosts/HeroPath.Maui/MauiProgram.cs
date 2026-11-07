@@ -1,5 +1,7 @@
 using HeroPath.Maui.Services;
 using HeroPath.Modules.Game.UI;
+using HeroPath.Modules.Levels.Domain;
+using HeroPath.Modules.Levels.Infrastructure;
 using HeroPath.Modules.Levels.UI;
 using HeroPath.Shared.Application.Contracts;
 using HeroPath.Shared.UI;
@@ -8,6 +10,9 @@ namespace HeroPath.Maui;
 
 public static class MauiProgram
 {
+    // Same bound as StorageCustomLevelStore: all custom levels plus array brackets and commas.
+    private const int MaxStoredLength = (LevelLimits.MaxCustomLevels + 1) * LevelJson.MaxJsonLength;
+
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
@@ -20,12 +25,11 @@ public static class MauiProgram
             .AddLevelsModule()
             .AddGameModule();
 
-        // S1 placeholders so the app starts. S3 replaces them with real platform services.
-        builder.Services.AddSingleton<IAppStorage, PlaceholderAppStorage>();
-        builder.Services.AddScoped<IDocumentLanguage, PlaceholderDocumentLanguage>();
-        builder.Services.AddScoped<IFileDownload, PlaceholderFileDownload>();
-        builder.Services.AddScoped<ISoundPlayer, PlaceholderSoundPlayer>();
-        builder.Services.AddScoped<IKeyboardShortcuts, PlaceholderKeyboardShortcuts>();
+        // Registered after AddSharedUI() so the host wins. IDocumentLanguage keeps the silent default of AddSharedUI().
+        builder.Services.AddSingleton<IAppStorage>(_ => new FileAppStorage(Path.Combine(FileSystem.AppDataDirectory, "storage"), MaxStoredLength));
+        builder.Services.AddScoped<IFileDownload, MauiFileDownload>();
+        builder.Services.AddScoped<ISoundPlayer, MauiSoundPlayer>();
+        builder.Services.AddScoped<IKeyboardShortcuts, NoOpKeyboardShortcuts>();
 
         return builder.Build();
     }

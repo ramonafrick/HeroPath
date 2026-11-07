@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The MAUI host builds for net10.0-android only and cannot be referenced. These files contain no MAUI types and are compiled here instead. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\Hosts\HeroPath.Maui\Services\FileAppStorage.cs" Link="Linked\FileAppStorage.cs" />
+    <Compile Include="..\..\src\Hosts\HeroPath.Maui\Services\ExportFiles.cs" Link="Linked\ExportFiles.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Shared\HeroPath.Shared\HeroPath.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

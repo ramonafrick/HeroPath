@@ -27,13 +27,14 @@ src/
       HeroPath.Modules.Game.UI/      RCL: StartPage, PlayPage, EditorPage (routes /editor and /editor/{LevelId}, hosts LevelEditor from Levels.UI, decision D3 of M5), HeroBadge, HeroFigure, BlockPalette, ProgramEditor, BlockList, ProgramBlock, DropZone, ControlBar, MessageBox, ItemCounter, SuccessConfetti, ShortcutHelp, GameModuleExtensions, Services/ (ProgramDragState), Resources/
   Hosts/
     HeroPath.Web/                    Blazor WASM host: Program.cs, App.razor (router), index.html, web platform services
-    HeroPath.Maui/                   MAUI Android host (M7 S1), NOT in HeroPath.slnx (build by project path, net10.0-android only): MauiProgram, MainPage.xaml (BlazorWebView), Components/Routes.razor, wwwroot/index.html, Services/ (placeholder platform services until M7 S3), Platforms/Android; references only the three .UI projects
+    HeroPath.Maui/                   MAUI Android host (M7 S1), NOT in HeroPath.slnx (build by project path, net10.0-android only): MauiProgram, MainPage.xaml (BlazorWebView), Components/Routes.razor, wwwroot/index.html, Services/ (platform services: `FileAppStorage` and `ExportFiles` have no MAUI types and are linked into `tests/HeroPath.Maui.Tests`; `MauiFileDownload`, `MauiSoundPlayer` plus `wwwroot/js/sound.js` copy, `NoOpKeyboardShortcuts`), Platforms/Android; `Routes.razor` loads language, sound and custom levels in the BlazorWebView scope before the router renders; references only the three .UI projects
 tests/
   HeroPath.Shared.Tests/             xUnit + bUnit for Shared and Shared.UI (LanguageService, LanguageSwitcher, ConfirmDialog)
   HeroPath.Modules.Levels.Tests/     xUnit + bUnit for Levels and Levels.UI
   HeroPath.Modules.Game.Tests/       xUnit + bUnit for Game and Game.UI
   HeroPath.Testing/                  plain class library, no tests: shared fakes (InMemoryAppStorage, ThrowingAppStorage, FakeFileDownload, FakeSoundPlayer, FakeKeyboardShortcuts,
                                      CultureScope, CultureBunitContext), referenced by the three *.Tests projects
+  HeroPath.Maui.Tests/               xUnit for the MAUI-free host classes (`FileAppStorage`, `ExportFiles`), linked by `<Compile Include>` from `src/Hosts/HeroPath.Maui/Services` (the net10.0-android host cannot be referenced)
   HeroPath.ArchitectureTests/        dependency rules (metadata-based)
   HeroPath.E2E/                      Playwright, opt-in via HEROPATH_E2E=1 (see e2e-playwright skill)
 ```

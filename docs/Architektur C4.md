@@ -599,14 +599,14 @@ Die Oberfläche wird so gebaut, dass später ein .NET-MAUI-Blazor-Hybrid-Projekt
 
 | Thema | Web (heute) | MAUI (später) | Abstraktion |
 |---|---|---|---|
-| Speicher | localStorage über JS Interop, Schreiben meldet Erfolg (`bool`) | Preferences oder Dateisystem | `IAppStorage` |
+| Speicher | localStorage über JS Interop, Schreiben meldet Erfolg (`bool`) | Eine Datei pro Schlüssel unter `FileSystem.AppDataDirectory/storage` (M7 S3, `FileAppStorage`: Schlüssel-Allowlist aus `StorageKeys`, atomares Schreiben, Grösse begrenzt durch die Level-Grenzen), auf dem Gerät noch nicht gemessen | `IAppStorage` |
 | Standard-Levels | Eingebettete JSON-Ressourcen in `Modules.Levels` | gleich | keine nötig |
 | Sprache | `CultureInfo` plus `IAppStorage` | gleich | `IAppStorage` |
-| Level-Export | Datei-Download per JS-Modul (`BrowserFileDownload`, `file-download.js`) | Teilen oder Speichern in eine Datei | `IFileDownload` (Stand nach M5, ersetzt den ursprünglich geplanten `ILevelFileService`) |
-| Dokumentsprache | `<html lang>` per JS Interop (`BrowserDocumentLanguage`) | ohne Wirkung oder WebView-Skript | `IDocumentLanguage` |
-| Sound | Web Audio (`BrowserSoundPlayer`, `sound.js`) | Audio-API der Plattform, im WebView unverifiziert | `ISoundPlayer` |
-| Tastaturkürzel | Listener auf `document` (`BrowserKeyboardShortcuts`, `keyboard.js`) | Touch ohne Tastatur, Kürzel bleiben aus | `IKeyboardShortcuts` |
-| Level-Import | Blazors `InputFile` (Dateiauswahl des Browsers) | Dateiauswahl der Plattform | keine Schnittstelle, `InputFile` im MAUI-WebView ist unverifiziert |
+| Level-Export | Datei-Download per JS-Modul (`BrowserFileDownload`, `file-download.js`) | Datei im App-Cache mit bereinigtem Namen (`ExportFiles`), dann Teilen-Dialog (`MauiFileDownload`, `Share`), auf dem Gerät noch nicht gemessen | `IFileDownload` (Stand nach M5, ersetzt den ursprünglich geplanten `ILevelFileService`) |
+| Dokumentsprache | `<html lang>` per JS Interop (`BrowserDocumentLanguage`) | ohne Wirkung (stille Vorgabe `NullDocumentLanguage` aus `AddSharedUI()`) | `IDocumentLanguage` |
+| Sound | Web Audio (`BrowserSoundPlayer`, `sound.js`) | Kopie von `sound.js` im MAUI-Host (`MauiSoundPlayer`), Wirkung im Android-WebView auf dem Gerät unverifiziert | `ISoundPlayer` |
+| Tastaturkürzel | Listener auf `document` (`BrowserKeyboardShortcuts`, `keyboard.js`) | Touch ohne Tastatur, stille Subscription (`NoOpKeyboardShortcuts`) | `IKeyboardShortcuts` |
+| Level-Import | Blazors `InputFile` (Dateiauswahl des Browsers) | Dateiauswahl der Plattform | keine Schnittstelle. Der MAUI-`BlazorWebView` bringt `BlazorWebChromeClient.OnShowFileChooser` mit (im installierten Paket 10.0.20 gefunden), Funktion auf dem Gerät unverifiziert |
 | Bedienung | Maus, HTML5 Drag & Drop | Touch im WebView | Klick-zum-Hinzufügen als Alternative |
 | Layout | Desktop-first | Hochformat, kleine Bildschirme | Responsives CSS |
 | Start | `index.html` mit Webserver | `BlazorWebView` | nur im Host-Projekt |

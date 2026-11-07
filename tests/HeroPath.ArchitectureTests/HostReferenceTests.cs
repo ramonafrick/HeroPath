@@ -46,6 +46,28 @@ public class HostReferenceTests
         Assert.All(hosts, path => Assert.DoesNotContain(ReadProjectReferences(path), name => name.StartsWith("HeroPath.Maui", StringComparison.Ordinal) || name.StartsWith("HeroPath.Web", StringComparison.Ordinal)));
     }
 
+    [Fact]
+    public void MauiTests_LinkOnlySourceFilesWithoutMauiTypes_AndDoNotReferenceTheHost()
+    {
+        var projectPath = Path.Combine(_root, "tests", "HeroPath.Maui.Tests", "HeroPath.Maui.Tests.csproj");
+        Assert.DoesNotContain(ReadProjectReferences(projectPath), name => name.StartsWith("HeroPath.Maui", StringComparison.Ordinal) || name.StartsWith("HeroPath.Web", StringComparison.Ordinal));
+
+        var linked = XDocument.Load(projectPath).Descendants("Compile")
+            .Select(element => (string?)element.Attribute("Include") ?? string.Empty)
+            .Select(include => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(projectPath)!, include.Replace('\\', '/'))))
+            .ToList();
+
+        Assert.NotEmpty(linked);
+        Assert.All(linked, file =>
+        {
+            Assert.StartsWith(Path.Combine(_root, "src", "Hosts", "HeroPath.Maui", "Services") + Path.DirectorySeparatorChar, file, StringComparison.Ordinal);
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("Microsoft.Maui", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Android.", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Microsoft.JSInterop", text, StringComparison.Ordinal);
+        });
+    }
+
     private static List<string> ReadProjectReferences(string projectPath) =>
     [
         .. XDocument.Load(projectPath).Descendants("ProjectReference")
