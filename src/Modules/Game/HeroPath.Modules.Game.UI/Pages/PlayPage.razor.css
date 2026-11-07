@@ -206,3 +206,144 @@
         gap: 1rem;
     }
 }
+
+/* Landscape phones and tablets (M7 S2b): board on the left, fixed in view while the page scrolls; tools and program in one column on
+   the right that scrolls with the page. The range is 40rem up to just below the desktop breakpoint (82rem, see the rule at the top),
+   so the desktop rules never apply here. Cascade: this block comes after the two max-width: 60rem blocks above and resets what they
+   set (single column, grid side panel, board width), so landscape in that range gets this layout and portrait keeps the S2 one.
+   The board is limited in width so the right column never gets narrower than 21rem. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) {
+    .play-page {
+        --hp-page-chrome: calc(var(--hp-header-height) + env(safe-area-inset-top, 0px) + 1rem);
+        --hp-panel-w: 34rem;
+        grid-template-columns: auto minmax(21rem, 34rem);
+        justify-content: center;
+        align-items: start;
+        gap: 1rem 1.5rem;
+        max-width: none;
+        padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .board-area {
+        position: sticky;
+        top: max(0.5rem, env(safe-area-inset-top, 0px));
+        width: min(max(calc((100dvh - var(--hp-reserved)) * var(--board-cols) / var(--board-rows)), 22rem), calc(100vw - 25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+        max-width: none;
+    }
+
+    .board-area ::deep .game-board {
+        width: min(100%, calc((100dvh - var(--hp-reserved)) * var(--board-cols) / var(--board-rows)));
+        margin-inline: auto;
+    }
+
+    .board-head {
+        flex-wrap: nowrap;
+    }
+
+    .level-name {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .side-panel {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        height: auto;
+        min-height: 0;
+        gap: 0.5rem;
+    }
+
+    .side-panel ::deep .level-picker {
+        flex-wrap: nowrap;
+    }
+
+    .side-panel ::deep .level-picker-select {
+        flex: 1 1 0;
+    }
+
+    /* The tool groups become items of the column itself, so the program can come right after the controls and the status and message
+       and the page shows board and program together on a tablet. Tempo and the shortcut list move behind the program (visual order only). */
+    .side-tools,
+    .side-panel ::deep .controls {
+        display: contents;
+    }
+
+    .side-panel ::deep .level-picker {
+        order: 1;
+    }
+
+    .side-panel ::deep .palette {
+        order: 2;
+    }
+
+    .side-panel ::deep .controls-buttons {
+        order: 3;
+    }
+
+    .side-panel ::deep .status {
+        order: 4;
+    }
+
+    .side-panel ::deep .message-live {
+        order: 5;
+    }
+
+    .side-panel ::deep .program {
+        flex: none;
+        order: 6;
+    }
+
+    .side-panel ::deep .controls-tempo {
+        order: 7;
+    }
+
+    .side-actions {
+        order: 8;
+    }
+
+    .side-panel ::deep .program-list[data-empty="true"] {
+        min-height: 5rem;
+    }
+
+    .side-panel ::deep .program-placeholder svg {
+        width: 5.25rem;
+        height: 3.9375rem;
+    }
+
+    .side-actions {
+        flex-wrap: wrap;
+    }
+
+    .side-actions ::deep .shortcut-help {
+        flex: 1 1 100%;
+    }
+
+    .next-level,
+    .play-edit {
+        flex: 1 1 8rem;
+    }
+}
+
+/* Very low landscape screens (phones, up to 31rem = 496 px high): the level picker beside the board already names the level, so the
+   heading only stays for screen readers. That keeps the board head to one row and gives the board the height of the second row. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) and (max-height: 31rem) {
+    .level-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .board-area {
+        --hp-reserved: calc(var(--hp-page-chrome) + 3.25rem);
+    }
+
+    .board-area[data-has-items="true"] {
+        --hp-reserved: calc(var(--hp-page-chrome) + 5.75rem);
+    }
+}

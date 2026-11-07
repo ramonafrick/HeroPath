@@ -111,3 +111,16 @@ kbd {
         box-shadow: none;
     }
 }
+
+/* Landscape phones and tablets (M7 S2b): the right column scrolls with the page, so the list opens in the flow like on phones.
+   Same range as the landscape block of PlayPage.razor.css; it comes after the 64rem and 60rem rules and overrides them. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) {
+    .shortcut-body {
+        position: static;
+        width: auto;
+        max-height: none;
+        margin-top: 0.5rem;
+        overflow: visible;
+        box-shadow: none;
+    }
+}

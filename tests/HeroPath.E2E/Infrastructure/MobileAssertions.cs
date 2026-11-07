@@ -94,4 +94,48 @@ public static class MobileAssertions
             Assert.Null(problem);
         }
     }
+
+    /// <summary>Every given element (by test id) lies completely inside the viewport at the current scroll position.</summary>
+    public static async Task AssertFullyInViewportAsync(IPage page, params string[] testIds)
+    {
+        var problems = await page.EvaluateAsync<string[]>(@"(ids) => ids.flatMap(id => {
+            const el = document.querySelector(`[data-testid='${id}']`);
+            if (!el) {
+                return [`${id} does not exist`];
+            }
+            const r = el.getBoundingClientRect();
+            return r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5
+                ? [`${id} is not fully in the viewport: ${Math.round(r.left)},${Math.round(r.top)} .. ${Math.round(r.right)},${Math.round(r.bottom)} of ${innerWidth}x${innerHeight}`]
+                : [];
+        })", testIds);
+        Assert.Empty(problems);
+    }
+
+    /// <summary>Landscape layout (M7 S2b): the board lies left of the panel and the panel is at least 21rem (336 px) wide.</summary>
+    public static async Task AssertBoardLeftOfPanelAsync(IPage page, string boardId, string panelId)
+    {
+        var problem = await page.EvaluateAsync<string?>(@"([boardId, panelId]) => {
+            const board = document.querySelector(`[data-testid='${boardId}']`).getBoundingClientRect();
+            const panel = document.querySelector(`[data-testid='${panelId}']`).getBoundingClientRect();
+            if (board.right > panel.left + 0.5) {
+                return `board (right ${Math.round(board.right)}) is not left of the panel (left ${Math.round(panel.left)})`;
+            }
+            return panel.width < 335.5 ? `panel is only ${Math.round(panel.width)} px wide` : null;
+        }", new[] { boardId, panelId });
+        Assert.Null(problem);
+    }
+
+    /// <summary>
+    /// After the page is scrolled to its end the board is still completely inside the viewport (it is sticky), then the page is scrolled back.
+    /// Returns how far the page can scroll in px (0 means the page fits without scrolling).
+    /// </summary>
+    public static async Task<int> AssertBoardStaysInViewWhenScrolledAsync(IPage page, string boardId)
+    {
+        var scrollable = await page.EvaluateAsync<int>("() => { window.scrollTo(0, document.documentElement.scrollHeight); return Math.round(window.scrollY); }");
+        await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        await AssertFullyInViewportAsync(page, boardId);
+        await page.EvaluateAsync("() => window.scrollTo(0, 0)");
+        await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        return scrollable;
+    }
 }

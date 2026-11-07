@@ -6,28 +6,28 @@ namespace HeroPath.E2E;
 /// <summary>M7 S2: Start, Play and Editor on touch phones (portrait and landscape) and tablets, driven by taps.</summary>
 public class MobileLayoutTests(AppFixture app)
 {
-    private static readonly string[] _playElements =
+    internal static readonly string[] _playElements =
     [
         "level-name", "hero-badge", "game-board", "level-picker", "palette", "control-play", "control-debug", "control-reset",
         "control-tempo", "status", "message", "side-actions", "program",
     ];
 
-    private static readonly string[] _successElements = [.. _playElements.Where(id => id != "side-actions"), "shortcut-help", "next-level"];
+    internal static readonly string[] _successElements = [.. _playElements.Where(id => id != "side-actions"), "shortcut-help", "next-level"];
 
-    private const string NarrowLevel = """
+    internal const string NarrowLevel = """
         [
           {"schemaVersion":1,"id":"custom-narrow1","name":"Turm","width":3,"height":20,
            "start":{"x":1,"y":19},"goal":{"x":1,"y":0},"requireAllItems":false,"obstacles":[],"items":[]}
         ]
         """;
 
-    private static async Task SwitchLanguageAsync(IPage page, string lang)
+    internal static async Task SwitchLanguageAsync(IPage page, string lang)
     {
         await page.GetByTestId($"language-{lang}").TapAsync();
         await Expect(page.GetByTestId($"language-{lang}")).ToHaveAttributeAsync("aria-pressed", "true");
     }
 
-    private static async Task StartByTapAsync(IPage page, BrowserErrors errors, string levelId)
+    internal static async Task StartByTapAsync(IPage page, BrowserErrors errors, string levelId)
     {
         await page.GotoAsync("./");
         await page.WaitForRenderedAsync("[data-testid=start-page]", errors);
@@ -36,7 +36,7 @@ public class MobileLayoutTests(AppFixture app)
         await page.WaitForRenderedAsync("[data-testid=game-board]", errors);
     }
 
-    private static async Task AssertPageFitsAsync(IPage page, params string[] elements)
+    internal static async Task AssertPageFitsAsync(IPage page, params string[] elements)
     {
         await MobileAssertions.AssertNoHorizontalOverflowAsync(page);
         await MobileAssertions.AssertTapTargetsAsync(page);
