@@ -6,12 +6,12 @@
 
 .app-header {
     box-sizing: border-box;
-    height: var(--hp-header-height);
+    height: calc(var(--hp-header-height) + env(safe-area-inset-top, 0px));
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.5rem 1rem;
+    padding: calc(0.5rem + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 0.5rem max(1rem, env(safe-area-inset-left, 0px));
     background: var(--hp-surface);
     border-bottom: 3px solid var(--hp-outline);
 }
@@ -30,4 +30,16 @@
 
 .app-content {
     flex: 1;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 30rem) {
+    .app-header {
+        gap: 0.5rem;
+    }
+
+    .app-title {
+        min-width: 0;
+        font-size: 1.25rem;
+    }
 }

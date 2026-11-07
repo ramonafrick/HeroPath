@@ -290,3 +290,29 @@
     white-space: nowrap;
     border: 0;
 }
+
+/* Phones and narrow tablets: board on top, columns below, no internal scrolling; the page scrolls instead. */
+@media (max-width: 60rem) {
+    .editor {
+        grid-template-columns: minmax(0, 1fr);
+        justify-content: stretch;
+        gap: 0.75rem;
+        padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .editor-board {
+        --hp-reserved: 0px;
+        box-sizing: border-box;
+        width: min(100%, calc(var(--board-cols) * 44px + 8px));
+        max-width: none;
+        min-width: 0;
+        justify-self: center;
+    }
+
+    .editor-column {
+        max-height: none;
+        overflow-y: visible;
+        mask-image: none;
+        animation: none;
+    }
+}

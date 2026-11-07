@@ -153,3 +153,56 @@
 .play-edit:hover {
     background: var(--hp-cell);
 }
+
+/* Phones and narrow tablets: one column, board on top, tools and program below; the page scrolls vertically.
+   The board is as wide as the page but at most three quarters of the free height, never below 28 px per cell. */
+@media (max-width: 60rem) {
+    .play-page {
+        grid-template-columns: minmax(0, 1fr);
+        justify-content: stretch;
+        gap: 1rem;
+        max-width: none;
+        padding: 1rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .board-area {
+        width: auto;
+        max-width: none;
+    }
+
+    .board-area ::deep .game-board {
+        width: min(100%, max(var(--board-cols) * 1.75rem, (100dvh - var(--hp-reserved)) * 0.75 * var(--board-cols) / var(--board-rows)));
+        margin-inline: auto;
+    }
+
+    .side-panel {
+        height: auto;
+        min-height: 0;
+    }
+
+    .side-panel ::deep .program {
+        flex: none;
+    }
+
+    .side-actions {
+        flex-wrap: wrap;
+    }
+
+    .side-actions ::deep .shortcut-help {
+        flex: 1 1 100%;
+    }
+
+    .next-level,
+    .play-edit {
+        flex: 1 1 8rem;
+    }
+}
+
+@media (max-width: 60rem) and (min-width: 40rem) {
+    .side-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 1rem;
+    }
+}

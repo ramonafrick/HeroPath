@@ -100,3 +100,14 @@ kbd {
         width: auto;
     }
 }
+
+@media (max-width: 60rem) {
+    .shortcut-body {
+        position: static;
+        width: auto;
+        max-height: none;
+        margin-top: 0.5rem;
+        overflow: visible;
+        box-shadow: none;
+    }
+}
