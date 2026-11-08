@@ -207,12 +207,31 @@
     }
 }
 
+/* Touch screens (narrow, or landscape as below): the hero name is shown completely, it wraps instead of ending in an ellipsis. Windows
+   with a mouse keep the desktop look (ellipsis after 10rem), so this is limited to coarse pointers. */
+@media (max-width: 60rem) and (pointer: coarse), (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
+    .board-head ::deep .hero-badge {
+        flex: 1 1 auto;
+    }
+
+    .board-head ::deep .hero-badge-name {
+        flex: 1 1 auto;
+        max-width: none;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
 /* Landscape phones and tablets (M7 S2b): board on the left, fixed in view while the page scrolls; tools and program in one column on
-   the right that scrolls with the page. The range is 40rem up to just below the desktop breakpoint (82rem, see the rule at the top),
-   so the desktop rules never apply here. Cascade: this block comes after the two max-width: 60rem blocks above and resets what they
-   set (single column, grid side panel, board width), so landscape in that range gets this layout and portrait keeps the S2 one.
-   The board is limited in width so the right column never gets narrower than 21rem. */
-@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) {
+   the right that scrolls with the page. Touch screens only (coarse pointer): a window with a mouse keeps the desktop layout. The
+   orientation is taken from the device screen (min-device-aspect-ratio), not the viewport, so a soft keyboard that shrinks the
+   viewport of a portrait tablet does not flip the layout. The range is 40rem up to just below the desktop breakpoint (82rem, see the
+   rule at the top), so the desktop rules never apply here. Cascade: this block comes after the two max-width: 60rem blocks above and
+   resets what they set (single column, grid side panel, board width), so landscape in that range gets this layout and portrait keeps
+   the S2 one. The board is limited in width so the right column never gets narrower than 21rem. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
     .play-page {
         --hp-page-chrome: calc(var(--hp-header-height) + env(safe-area-inset-top, 0px) + 1rem);
         --hp-panel-w: 34rem;
@@ -236,14 +255,16 @@
         margin-inline: auto;
     }
 
-    .board-head {
-        flex-wrap: nowrap;
-    }
-
+    /* The level picker beside the board already names the level, so the heading only stays for screen readers. That gives the
+       whole head row to the hero badge, where the name wraps instead of being cut. */
     .level-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
         overflow: hidden;
+        clip-path: inset(50%);
         white-space: nowrap;
-        text-overflow: ellipsis;
     }
 
     .side-panel {
@@ -264,7 +285,9 @@
     }
 
     /* The tool groups become items of the column itself, so the program can come right after the controls and the status and message
-       and the page shows board and program together on a tablet. Tempo and the shortcut list move behind the program (visual order only). */
+       and the page shows board and program together on a tablet. Tempo and the shortcut list move behind the program (visual order only).
+       Known deviation: the Tab order stays the DOM order (tempo and the buttons of side-actions before the program); see the blazor-ui
+       skill for the options that were weighed. */
     .side-tools,
     .side-panel ::deep .controls {
         display: contents;
@@ -326,24 +349,70 @@
     }
 }
 
-/* Very low landscape screens (phones, up to 31rem = 496 px high): the level picker beside the board already names the level, so the
-   heading only stays for screen readers. That keeps the board head to one row and gives the board the height of the second row. */
-@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) and (max-height: 31rem) {
-    .level-name {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        margin: -1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-
+/* Very low landscape screens (phones, up to 31rem = 496 px high): every pixel of height counts for the board. Wide boards keep the head
+   in one row above the board (the heading is hidden above, the hero badge fills the row). All other boards get the head, the hero
+   badge and the item counter in a narrow column right of the board, so the board takes the whole free height. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) and (max-height: 31rem) {
     .board-area {
         --hp-reserved: calc(var(--hp-page-chrome) + 3.25rem);
     }
 
     .board-area[data-has-items="true"] {
         --hp-reserved: calc(var(--hp-page-chrome) + 5.75rem);
+    }
+
+    .play-page:not([data-wide="true"]) .board-area,
+    .play-page:not([data-wide="true"]) .board-area[data-has-items="true"] {
+        --hp-reserved: calc(var(--hp-page-chrome) + 0.5rem);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 8.5rem;
+        grid-template-rows: auto minmax(0, 1fr);
+        align-content: start;
+        align-items: start;
+        column-gap: 0.75rem;
+        width: min(calc((100dvh - var(--hp-reserved)) * var(--board-cols) / var(--board-rows) + 9.25rem), calc(100vw - 25rem - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    }
+
+    .play-page:not([data-wide="true"]) .board-head {
+        grid-column: 2;
+        grid-row: 1;
+        flex-direction: column;
+        align-items: stretch;
+        min-height: 0;
+        margin-bottom: 0;
+    }
+
+    .play-page:not([data-wide="true"]) .board-head ::deep .hero-badge {
+        flex-wrap: wrap;
+    }
+
+    .play-page:not([data-wide="true"]) .board-head ::deep .hero-change {
+        flex: 1 1 100%;
+        min-width: 0;
+        white-space: normal;
+    }
+
+    .play-page:not([data-wide="true"]) .board-area ::deep .item-counter {
+        grid-column: 2;
+        grid-row: 2;
+        margin: 0.5rem 0 0;
+    }
+
+    .play-page:not([data-wide="true"]) .board-area ::deep .item-counter-entry {
+        white-space: normal;
+    }
+
+    .play-page:not([data-wide="true"]) .board-area ::deep .game-board {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+        width: 100%;
+        margin: 0;
+    }
+}
+
+/* Touch-only devices hide the shortcut list (ShortcutHelp.razor.css); a row that held only that list would still take a gap. */
+@media (hover: none) and (pointer: coarse) {
+    .side-actions:not(:has(> :not(.shortcut-help))) {
+        display: none;
     }
 }

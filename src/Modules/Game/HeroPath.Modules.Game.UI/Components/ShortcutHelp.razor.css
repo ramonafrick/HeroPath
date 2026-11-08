@@ -113,8 +113,8 @@ kbd {
 }
 
 /* Landscape phones and tablets (M7 S2b): the right column scrolls with the page, so the list opens in the flow like on phones.
-   Same range as the landscape block of PlayPage.razor.css; it comes after the 64rem and 60rem rules and overrides them. */
-@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) {
+   Same query as the landscape block of PlayPage.razor.css; it comes after the 64rem and 60rem rules and overrides them. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
     .shortcut-body {
         position: static;
         width: auto;
@@ -122,5 +122,13 @@ kbd {
         margin-top: 0.5rem;
         overflow: visible;
         box-shadow: none;
+    }
+}
+
+/* Touch-only devices (primary input is a finger, nothing to hover with) have no keyboard shortcuts to learn, so the list is not offered.
+   Windows with a mouse keep it. The summary stays a real element for the keyboard users of the other devices. */
+@media (hover: none) and (pointer: coarse) {
+    .shortcut-help {
+        display: none;
     }
 }

@@ -9,10 +9,13 @@ public class MobileLayoutTests(AppFixture app)
     internal static readonly string[] _playElements =
     [
         "level-name", "hero-badge", "game-board", "level-picker", "palette", "control-play", "control-debug", "control-reset",
-        "control-tempo", "status", "message", "side-actions", "program",
+        "control-tempo", "status", "message", "program",
     ];
 
-    internal static readonly string[] _successElements = [.. _playElements.Where(id => id != "side-actions"), "shortcut-help", "next-level"];
+    /// <summary>Only present while there is something to say (an empty program gets a hint, a long program does not).</summary>
+    internal static readonly string[] _optionalElements = ["message"];
+
+    internal static readonly string[] _successElements = [.. _playElements, "next-level"];
 
     internal const string NarrowLevel = """
         [
@@ -42,7 +45,7 @@ public class MobileLayoutTests(AppFixture app)
         await MobileAssertions.AssertTapTargetsAsync(page);
         if (elements.Length > 0)
         {
-            await MobileAssertions.AssertNoOverlapAsync(page, elements);
+            await MobileAssertions.AssertNoOverlapAsync(page, elements.Where(id => !_optionalElements.Contains(id)), elements.Where(_optionalElements.Contains));
         }
     }
 
@@ -103,7 +106,8 @@ public class MobileLayoutTests(AppFixture app)
             await SwitchLanguageAsync(page, lang);
             await Screenshots.CaptureAsync(page, $"m7-play-{kind}.{width}x{height}.{lang}");
             await AssertPageFitsAsync(page, _playElements);
-            await MobileAssertions.AssertReachableAsync(page, "level-picker", "palette-up", "palette-right", "palette-repeat", "control-play", "control-debug", "control-reset", "control-tempo", "status", "message", "program", "shortcut-help-toggle");
+            await MobileAssertions.AssertNamesNotClippedAsync(page);
+            await MobileAssertions.AssertReachableAsync(page, "level-picker", "palette-up", "palette-right", "palette-repeat", "control-play", "control-debug", "control-reset", "control-tempo", "status", "message", "program");
         }
 
         string[] moves = ["right", "right", "up", "up", "up", "right", "right", "right", "up", "up"];
@@ -168,6 +172,7 @@ public class MobileLayoutTests(AppFixture app)
             await SwitchLanguageAsync(page, lang);
             await Screenshots.CaptureAsync(page, $"m7-play-{levelId}-{kind}.{width}x{height}.{lang}");
             await AssertPageFitsAsync(page, _playElements);
+            await MobileAssertions.AssertNamesNotClippedAsync(page);
             await MobileAssertions.AssertReachableAsync(page, "game-board", "palette-up", "control-play", "program");
         }
 
@@ -199,6 +204,7 @@ public class MobileLayoutTests(AppFixture app)
         {
             await SwitchLanguageAsync(page, lang);
             await AssertPageFitsAsync(page, "editor-back", "game-board", "editor-panel");
+            await LayoutAssertions.AssertToolLabelsFitAsync(page);
             await MobileAssertions.AssertReachableAsync(page, "editor-back", "edit-cell-0-0", "editor-tool-tree", "editor-width-plus", "editor-clear", "editor-name", "editor-save", "editor-import", "editor-new");
             var cell = await page.GetByTestId("edit-cell-5-5").BoundingBoxAsync();
             Assert.True(cell is { Width: >= 27.5f }, $"editor cell is {cell?.Width} px wide");

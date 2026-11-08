@@ -43,3 +43,12 @@
         font-size: 1.25rem;
     }
 }
+
+/* Low landscape touch screens (phones, up to 31rem = 496 px high): a slimmer header gives the pages (--hp-header-height) more height for
+   the board. The buttons in it stay 44 px high. */
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) and (max-height: 31rem) {
+    .app-header {
+        padding-block-start: calc(0.125rem + env(safe-area-inset-top, 0px));
+        padding-block-end: 0.125rem;
+    }
+}

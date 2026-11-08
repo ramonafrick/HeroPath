@@ -281,8 +281,10 @@
 }
 
 /* Landscape phones and small tablets (M7 S2b): below 60rem the page used one tall column, so the level cards were far below the
-   hero choice. Landscape from 40rem on gets the two columns of the wide layout with smaller figures and previews. */
-@media (min-width: 40rem) and (max-width: 59.99rem) and (orientation: landscape) {
+   hero choice. Landscape from 40rem on gets the two columns of the wide layout with smaller figures and previews. Touch screens only
+   (a window with a mouse keeps the layout it had before), and the orientation comes from the device screen, so a soft keyboard that
+   shrinks the viewport of a portrait tablet does not flip it. */
+@media (min-width: 40rem) and (max-width: 59.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
     .start-page {
         grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
         align-items: start;

@@ -90,3 +90,9 @@ button {
 h1[tabindex="-1"]:focus {
     outline: none;
 }
+
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) and (max-height: 31rem) {
+    :root {
+        --hp-header-height: 3.25rem;
+    }
+}

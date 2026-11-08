@@ -78,6 +78,7 @@ public class LandscapeLayoutTests(AppFixture app)
             await MobileAssertions.AssertFullyInViewportAsync(page, "game-board");
             var cell = await page.GetByTestId("cell-0-0").BoundingBoxAsync();
             await MobileLayoutTests.AssertPageFitsAsync(page, MobileLayoutTests._playElements);
+            await MobileAssertions.AssertNamesNotClippedAsync(page);
             await AssertLandscapeLayoutAsync(page, "side-panel");
 
             var program = await page.GetByTestId("program").BoundingBoxAsync();
@@ -93,7 +94,7 @@ public class LandscapeLayoutTests(AppFixture app)
                 await MobileAssertions.AssertFullyInViewportAsync(page, "game-board", "control-play", "program");
             }
 
-            await MobileAssertions.AssertReachableAsync(page, "level-picker", "palette-up", "palette-right", "palette-repeat", "control-play", "control-debug", "control-reset", "control-tempo", "status", "message", "program", "shortcut-help-toggle");
+            await MobileAssertions.AssertReachableAsync(page, "level-picker", "palette-up", "palette-right", "palette-repeat", "control-play", "control-debug", "control-reset", "control-tempo", "status", "message", "program");
             await page.EvaluateAsync("() => window.scrollTo(0, 0)");
         }
 
@@ -158,6 +159,7 @@ public class LandscapeLayoutTests(AppFixture app)
             await Screenshots.CaptureViewportAsync(page, $"m7-play-landscape-{levelId}.{Tag(width, height)}.{lang}");
             await MobileAssertions.AssertFullyInViewportAsync(page, "game-board");
             await MobileLayoutTests.AssertPageFitsAsync(page, MobileLayoutTests._playElements);
+            await MobileAssertions.AssertNamesNotClippedAsync(page);
             await AssertLandscapeLayoutAsync(page, "side-panel");
             await MobileAssertions.AssertReachableAsync(page, "palette-up", "control-play", "program");
             await page.EvaluateAsync("() => window.scrollTo(0, 0)");
@@ -193,6 +195,7 @@ public class LandscapeLayoutTests(AppFixture app)
             await WaitFramesAsync(page);
             await Screenshots.CaptureViewportAsync(page, $"m7-editor-landscape.{tag}.{lang}");
             await MobileLayoutTests.AssertPageFitsAsync(page, "editor-back", "game-board", "editor-panel");
+            await LayoutAssertions.AssertToolLabelsFitAsync(page);
             await AssertLandscapeLayoutAsync(page, "editor-panel");
             await MobileAssertions.AssertReachableAsync(page, "editor-back", "edit-cell-0-0", "editor-tool-tree", "editor-width-plus", "editor-clear", "editor-name", "editor-save", "editor-import", "editor-new");
             var cell = await page.GetByTestId("edit-cell-5-5").BoundingBoxAsync();

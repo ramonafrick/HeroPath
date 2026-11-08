@@ -33,16 +33,31 @@ public static class MobileAssertions
         Assert.Empty(problems);
     }
 
-    /// <summary>None of the given elements (by test id, those that exist and are visible) overlaps another one.</summary>
-    public static async Task AssertNoOverlapAsync(IPage page, params string[] testIds)
+    /// <summary>
+    /// None of the given elements (by test id) overlaps another one. An id that is not in the page is a problem (a test must not pass because
+    /// something it names vanished); an element that exists but takes no space (<c>display: none</c>) is skipped, because it cannot overlap.
+    /// </summary>
+    public static Task AssertNoOverlapAsync(IPage page, params string[] testIds) => AssertNoOverlapAsync(page, testIds, []);
+
+    /// <summary>Same as above; the <paramref name="optionalTestIds"/> may be missing from the page (for example a button that only exists in some states).</summary>
+    public static async Task AssertNoOverlapAsync(IPage page, IEnumerable<string> testIds, IEnumerable<string> optionalTestIds)
     {
-        var problems = await page.EvaluateAsync<string[]>(@"(ids) => {
-            const items = ids
-                .map(id => ({ id, el: document.querySelector(`[data-testid='${id}']`) }))
-                .filter(i => i.el)
-                .map(i => ({ id: i.id, r: i.el.getBoundingClientRect() }))
-                .filter(i => i.r.width > 0 && i.r.height > 0);
+        var problems = await page.EvaluateAsync<string[]>(@"([ids, optional]) => {
             const problems = [];
+            const items = [];
+            for (const id of [...ids, ...optional]) {
+                const el = document.querySelector(`[data-testid='${id}']`);
+                if (!el) {
+                    if (!optional.includes(id)) {
+                        problems.push(`${id} does not exist`);
+                    }
+                    continue;
+                }
+                const r = el.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) {
+                    items.push({ id, r });
+                }
+            }
             for (let a = 0; a < items.length; a++) {
                 for (let b = a + 1; b < items.length; b++) {
                     const x = Math.min(items[a].r.right, items[b].r.right) - Math.max(items[a].r.left, items[b].r.left);
@@ -53,7 +68,7 @@ public static class MobileAssertions
                 }
             }
             return problems;
-        }", testIds);
+        }", new[] { testIds.ToArray(), optionalTestIds.ToArray() });
         Assert.Empty(problems);
     }
 
@@ -137,5 +152,55 @@ public static class MobileAssertions
         await page.EvaluateAsync("() => window.scrollTo(0, 0)");
         await page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
         return scrollable;
+    }
+
+    /// <summary>
+    /// The level name and the hero name are shown completely: no text is cut off (scrollWidth and scrollHeight within the box) and neither one
+    /// ends in an ellipsis. Where the heading is visually hidden because the level picker names the level (landscape), it only has to be hidden
+    /// by the clip technique (1x1 px) and the picker has to be visible.
+    /// </summary>
+    public static async Task AssertNamesNotClippedAsync(IPage page)
+    {
+        var problems = await page.EvaluateAsync<string[]>(@"() => {
+            const problems = [];
+            const hero = document.querySelector('[data-testid=hero-badge-name]');
+            const level = document.querySelector('[data-testid=level-name]');
+            const head = document.querySelector('[data-testid=hero-badge]').getBoundingClientRect();
+            const check = (id, e) => {
+                const style = getComputedStyle(e);
+                const r = e.getBoundingClientRect();
+                if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) {
+                    problems.push(`${id} is clipped: scroll ${e.scrollWidth}x${e.scrollHeight} > client ${e.clientWidth}x${e.clientHeight}`);
+                }
+                if (style.textOverflow === 'ellipsis') {
+                    problems.push(`${id} has text-overflow: ellipsis`);
+                }
+                if (r.left < -0.5 || r.right > innerWidth + 0.5) {
+                    problems.push(`${id} sticks out of the viewport (${Math.round(r.left)}..${Math.round(r.right)})`);
+                }
+            };
+            check('hero-badge-name', hero);
+            const heroBox = hero.getBoundingClientRect();
+            if (heroBox.left < head.left - 0.5 || heroBox.right > head.right + 0.5) {
+                problems.push(`hero name leaves its badge: ${Math.round(heroBox.left)}..${Math.round(heroBox.right)} of ${Math.round(head.left)}..${Math.round(head.right)}`);
+            }
+            const change = document.querySelector('[data-testid=hero-change]').getBoundingClientRect();
+            const overlapX = Math.min(heroBox.right, change.right) - Math.max(heroBox.left, change.left);
+            const overlapY = Math.min(heroBox.bottom, change.bottom) - Math.max(heroBox.top, change.top);
+            if (overlapX > 1 && overlapY > 1) {
+                problems.push('hero name overlaps the change button');
+            }
+            const levelBox = level.getBoundingClientRect();
+            if (levelBox.width <= 2) {
+                const picker = document.querySelector('[data-testid=level-picker]').getBoundingClientRect();
+                if (picker.width < 40 || picker.height < 20) {
+                    problems.push('the level heading is hidden but the level picker is not visible');
+                }
+            } else {
+                check('level-name', level);
+            }
+            return problems;
+        }");
+        Assert.Empty(problems);
     }
 }

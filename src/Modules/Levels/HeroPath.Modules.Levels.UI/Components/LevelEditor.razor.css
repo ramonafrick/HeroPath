@@ -317,13 +317,21 @@
     }
 }
 
+/* Touch screens: a column is at least 20rem wide, so the two-column tool grid inside it gives every label (the longest is
+   «Radiergummi») room for the whole word. Windows with a mouse keep the 17rem columns. */
+@media (max-width: 60rem) and (pointer: coarse), (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
+    .editor-panel {
+        grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    }
+}
+
 /* Landscape phones and tablets (M7 S2b): board on the left, fixed in view while the page scrolls (sticky); the two editor columns on
-   the right scroll with the page instead of inside themselves. Same range as the landscape block of PlayPage.razor.css. Cascade: after
+   the right scroll with the page instead of inside themselves. Same query as the landscape block of PlayPage.razor.css (touch screens only, orientation from the device screen). Cascade: after
    the max-width: 60rem block, which it overrides, so portrait keeps the stacked S2 layout. The board is never smaller than 1.75rem per
    cell (touch), so a 10x10 board is a little taller than a 390 px high screen; the page then scrolls and the board stays at the top. */
-@media (min-width: 40rem) and (max-width: 81.99rem) and (orientation: landscape) {
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
     .editor {
-        grid-template-columns: auto minmax(21rem, 40rem);
+        grid-template-columns: auto minmax(21rem, 41rem);
         justify-content: center;
         gap: 0.5rem 1.5rem;
         padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
