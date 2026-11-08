@@ -491,3 +491,7 @@ tests/HeroPath.E2E/obj/
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+
+# Android signing keys (docs/Android.md)
+*.keystore
+*.jks

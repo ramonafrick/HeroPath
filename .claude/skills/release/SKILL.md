@@ -116,6 +116,17 @@ Pitfalls (Windows PowerShell 5.1, the shell on the laptops):
 - The ZIP downloaded from GitHub carries the mark of the web, so Windows may show SmartScreen for `Start.bat` (documented in `LIESMICH.txt`). `-ExecutionPolicy Bypass` covers the `.ps1`.
 - Not proven for the target laptops: a strict policy blocks A and B alike (plan E1), only the Pages URL remains.
 
+## Android APK — `.github/workflows/android.yml` (M7 S6)
+
+Guide for people: `docs/Android.md`. Not yet run in GitHub Actions when written (2026-11-08), so first verify a `workflow_dispatch` run.
+
+- Triggers: `workflow_dispatch` with the optional input `prerelease_tag` (`android-v<x.y.z>-<suffix>`) and pushed tags `android-v*` (`android-v<x.y.z>[-suffix]`). Separate from `package.yml` (`v*`, ZIP). `concurrency: android-apk` (no cancel), workflow `permissions: contents: read`.
+- Job `build` on `windows-latest` (ubuntu is untried): checkout, `setup-dotnet` from `global.json`, `dotnet workload install maui-android`, `dotnet build -t:InstallAndroidDependencies` into `$RUNNER_TEMP\android-sdk` and `\jdk`, `dotnet format src/Hosts/HeroPath.Maui/HeroPath.Maui.csproj --verify-no-changes`, secrets check, keystore decode to `$RUNNER_TEMP`, `dotnet publish src/Hosts/HeroPath.Maui -f net10.0-android -c Release -p:AndroidPackageFormats=apk` with `-p:AndroidKeyStore=true` and `env:` passwords, `apksigner verify` plus SHA-256, keystore deletion (`if: always()`), artifact `HeroPath-apk` (`HeroPath-<version>.apk`). `ApplicationVersion` = `github.run_number` (must grow for updates), `ApplicationDisplayVersion` = tag without `android-v` (strict regex; `0.0.0-dev` without a tag).
+- Job `release` (`ubuntu-latest`, `needs: build`, only with a tag or `prerelease_tag`, `contents: write` plus `actions: read` only here): a tag push needs the commit on `main` with a green `CI` run (same check as `package.yml`); a dispatch with `prerelease_tag` creates a GitHub pre-release from the dispatched ref and refuses to touch a non-pre-release; the notes carry `SHA-256 of HeroPath-<version>.apk`.
+- Secrets (repository secrets): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEYSTORE_PASSWORD` (one password for keystore and key). **Never print them**: no `echo`, no `-storepass` on a command line, no `${{ secrets.* }}` in a `run:` script; they reach only the steps that need them, through `env:`. The keystore never goes into the workspace. Losing the keystore means no more updates over an installed app (one keystore per app), see `docs/Android.md`.
+- Untrusted values (tag, input, ref names, step outputs) go through `env:`, never `${{ }}` inside `run:`; no `pull_request_target`. `ArchitectureTests/WorkflowSafetyTests` checks this for every workflow (SHA pins, top-level `permissions`, no interpolation in `run:`, android specifics).
+- New release actions: only after confirmation (tags and releases are visible to others).
+
 ## Release checklist
 
 - [ ] CI green on `main`
