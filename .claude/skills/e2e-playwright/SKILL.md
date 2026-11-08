@@ -79,7 +79,7 @@ public class ProgramFlowTests(AppFixture app)
 |---|---|---|
 | `desktop` | 1920×1080 | always (event setup: laptop + external screen) |
 | `laptop` | 1366×768 | main flows (laptop screen without external monitor) |
-| `phone` | 390×844 | only as information for MAUI readiness, no blocking finding |
+| `phone` | 390×844 | touch layouts (M7): the mobile and landscape tests (`MobileLayoutTests`, `LandscapeLayoutTests`, `TouchLayoutDetailsTests`) cover phone and tablet sizes and their assertions block |
 
 Capture each new UI state in **de and en** (text lengths differ).
 

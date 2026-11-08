@@ -18,7 +18,7 @@ internal sealed class MauiSoundPlayer(IJSRuntime js) : ISoundPlayer, IAsyncDispo
             _module ??= await js.InvokeAsync<IJSObjectReference>("import", cancellationToken, "./js/sound.js");
             await _module.InvokeVoidAsync("play", cancellationToken, effect.ToString().ToLowerInvariant());
         }
-        catch (Exception ex) when (IsUnavailable(ex, cancellationToken))
+        catch (Exception ex) when (JsInterop.IsUnavailable(ex, cancellationToken))
         {
         }
     }
@@ -39,11 +39,4 @@ internal sealed class MauiSoundPlayer(IJSRuntime js) : ISoundPlayer, IAsyncDispo
         {
         }
     }
-
-    private static bool IsUnavailable(Exception exception, CancellationToken cancellationToken) => exception switch
-    {
-        JSException or JSDisconnectedException or InvalidOperationException => true,
-        OperationCanceledException => !cancellationToken.IsCancellationRequested,
-        _ => false,
-    };
 }

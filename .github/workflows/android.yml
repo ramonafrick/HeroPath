@@ -1,19 +1,17 @@
 name: Android
 
 # Builds the signed APK of src/Hosts/HeroPath.Maui (docs/Android.md).
-#   - push of a tag android-v<major>.<minor>.<patch>[-suffix]: build, then a GitHub Release (tag must be on main with a green CI run)
-#   - workflow_dispatch with prerelease_tag (android-v<major>.<minor>.<patch>-<suffix>): build, then a GitHub PRE-release from the dispatched ref
-#   - workflow_dispatch without input: build and workflow artifact only
-# Secrets (Settings > Secrets and variables > Actions): ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD.
-# Never print them: they only reach the steps that need them, as environment variables.
+#   - push of a tag android-v<major>.<minor>.<patch>-<suffix>: PRE-release from the tagged commit (any branch, so a branch can be tested before the merge)
+#   - push of a tag android-v<major>.<minor>.<patch>: final release; job guard requires the commit on main with a green CI run
+#   - workflow_dispatch: build and workflow artifact of the selected ref only
+# The signing secrets are ENVIRONMENT secrets of the environment android-signing (Settings > Environments). The build job is the only one
+# that uses the environment, and it needs the guard job, so a final-release tag on a commit outside main never reaches the secrets.
+# Which branches and tags may use the environment is set in the environment (docs/Android.md, Abschnitt 3).
+# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD. Never print them: they only reach the steps that need them,
+# as environment variables.
 
 on:
   workflow_dispatch:
-    inputs:
-      prerelease_tag:
-        description: "Optional. Creates a GitHub pre-release with this tag from the selected ref, e.g. android-v0.1.0-test1"
-        required: false
-        type: string
   push:
     tags: ["android-v*"]
 
@@ -25,31 +23,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    # windows-latest follows plan D9: the example MAUI workflow researched there uses it, and the other HeroPath
-    # packaging workflow runs on it. ubuntu-latest is unverified (not tried), so it is not used here.
-    runs-on: windows-latest
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       tag: ${{ steps.resolve.outputs.tag }}
       publish: ${{ steps.resolve.outputs.publish }}
       prerelease: ${{ steps.resolve.outputs.prerelease }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        with:
-          global-json-file: global.json
-
       - name: Resolve version and release mode
         id: resolve
         shell: pwsh
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.prerelease_tag }}
         run: |
           $ErrorActionPreference = 'Stop'
           $semver = '[0-9]+\.[0-9]+\.[0-9]+'
@@ -58,16 +52,10 @@ jobs:
           $publish = 'none'
           if ($env:EVENT_NAME -eq 'push') {
             $tag = $env:REF_NAME
-            $publish = 'release'
             if ($tag -cnotmatch "^android-v$semver(-$suffix)?$") {
               throw "Tag does not match android-v<major>.<minor>.<patch>[-suffix]."
             }
-          } elseif ($env:INPUT_TAG) {
-            $tag = $env:INPUT_TAG
-            $publish = 'prerelease'
-            if ($tag -cnotmatch "^android-v$semver-$suffix$") {
-              throw "prerelease_tag must look like android-v<major>.<minor>.<patch>-<suffix>, for example android-v0.1.0-test1."
-            }
+            $publish = if ($tag.Contains('-')) { 'prerelease' } else { 'release' }
           }
           if ($tag) { $version = $tag.Substring('android-v'.Length) } else { $version = '0.0.0-dev' }
           $prerelease = if ($version.Contains('-')) { 'true' } else { 'false' }
@@ -76,6 +64,39 @@ jobs:
           "publish=$publish" >> $env:GITHUB_OUTPUT
           "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version, mode $publish"
+
+      # A final release only for a commit on main with a green CI run (same check as package.yml). A pre-release tag is meant for
+      # testing a branch before the merge, so it skips the check. The tag push itself is limited by the environment and a tag ruleset.
+      - name: Check that the final-release tag is on main and CI is green
+        if: steps.resolve.outputs.publish == 'release'
+        run: |
+          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          if [ "$status" != "behind" ] && [ "$status" != "identical" ]; then
+            echo "::error::Commit $SHA is not on main (compare status: $status)"
+            exit 1
+          fi
+          green=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&status=completed" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+          if [ "$green" -lt 1 ]; then
+            echo "::error::No successful CI run on main for commit $SHA"
+            exit 1
+          fi
+
+  build:
+    needs: guard
+    # Environment secrets: only reachable if the environment allows this branch or tag (docs/Android.md).
+    environment: android-signing
+    # windows-latest follows plan D9: the example MAUI workflow researched there uses it, and the other HeroPath
+    # packaging workflow runs on it. ubuntu-latest is unverified (not tried), so it is not used here.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
 
       # Workload id: maui-android (Microsoft Learn "Install .NET MAUI" names it for Linux; the Android part of the
       # `maui` workload on Windows). Unverified on the runner: the version of the manifest comes from the installed SDK.
@@ -108,7 +129,7 @@ jobs:
           if (-not $env:KEY_ALIAS) { $missing += 'ANDROID_KEY_ALIAS' }
           if (-not $env:KEYSTORE_PASSWORD) { $missing += 'ANDROID_KEYSTORE_PASSWORD' }
           if ($missing.Count -gt 0) {
-            Write-Host "::error::Missing repository secrets: $($missing -join ', '). See docs/Android.md, section Keystore und Secrets."
+            Write-Host "::error::Missing secrets of the environment android-signing: $($missing -join ', '). See docs/Android.md, section Keystore und Secrets."
             exit 1
           }
 
@@ -133,7 +154,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          APP_VERSION: ${{ steps.resolve.outputs.version }}
+          APP_VERSION: ${{ needs.guard.outputs.version }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -155,7 +176,7 @@ jobs:
         id: apk
         shell: pwsh
         env:
-          APP_VERSION: ${{ steps.resolve.outputs.version }}
+          APP_VERSION: ${{ needs.guard.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $publishDir = 'src/Hosts/HeroPath.Maui/bin/Release/net10.0-android/publish'
@@ -187,6 +208,32 @@ jobs:
           Write-Host "SHA-256 of $target : $hash"
           "SHA-256 of HeroPath-$env:APP_VERSION.apk: $hash" >> $env:GITHUB_STEP_SUMMARY
 
+      # The app needs no network. A Debug build gets android.permission.INTERNET from the SDK (Fast Deployment), a Release build does not
+      # (checked locally, docs/Android.md). This step keeps it that way.
+      - name: Check that the APK does not request INTERNET
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $target = "artifacts/HeroPath-$env:APP_VERSION.apk"
+          $aapt2 = Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'android-sdk/build-tools') -Filter 'aapt2.exe' -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $aapt2) {
+            Write-Host '::error::aapt2.exe not found in the Android SDK build-tools.'
+            exit 1
+          }
+          $permissions = @(& $aapt2.FullName dump permissions $target)
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host '::error::aapt2 dump permissions failed.'
+            exit 1
+          }
+          Write-Host ($permissions -join [Environment]::NewLine)
+          if ($permissions -match 'android\.permission\.INTERNET') {
+            Write-Host '::error::The APK requests android.permission.INTERNET, but HeroPath needs no network. Remove the permission from the Release build (docs/Android.md, Bekannte Einschraenkungen).'
+            exit 1
+          }
+
       - name: Delete the decoded keystore
         if: always()
         shell: pwsh
@@ -197,47 +244,30 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: HeroPath-apk
-          path: artifacts/HeroPath-${{ steps.resolve.outputs.version }}.apk
+          path: artifacts/HeroPath-${{ needs.guard.outputs.version }}.apk
           if-no-files-found: error
 
   release:
-    if: needs.build.outputs.publish != 'none'
-    needs: build
+    if: needs.guard.outputs.publish != 'none'
+    needs: [guard, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ needs.build.outputs.tag }}
-      VERSION: ${{ needs.build.outputs.version }}
-      MODE: ${{ needs.build.outputs.publish }}
-      PRERELEASE: ${{ needs.build.outputs.prerelease }}
-      SHA: ${{ github.sha }}
+      TAG: ${{ needs.guard.outputs.tag }}
+      VERSION: ${{ needs.guard.outputs.version }}
+      MODE: ${{ needs.guard.outputs.publish }}
+      PRERELEASE: ${{ needs.guard.outputs.prerelease }}
       REPO: ${{ github.repository }}
     steps:
-      # A final release only for a commit on main with a green CI run. A pre-release from the dispatched ref is meant
-      # for testing before the merge, so it skips the check.
-      - name: Check that the tag is on main and CI is green
-        if: env.MODE == 'release'
-        run: |
-          status=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
-          if [ "$status" != "behind" ] && [ "$status" != "identical" ]; then
-            echo "::error::Commit $SHA is not on main (compare status: $status)"
-            exit 1
-          fi
-          green=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&status=completed" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
-          if [ "$green" -lt 1 ]; then
-            echo "::error::No successful CI run on main for commit $SHA"
-            exit 1
-          fi
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: HeroPath-apk
           path: dist
 
+      # An existing final release is never touched, unless it is still a draft. A pre-release (or a draft) may be replaced.
+      # gh release list also lists drafts, which the lookup by tag may not find (unverified for drafts).
       - name: Create or update the GitHub release
         run: |
           file="dist/HeroPath-$VERSION.apk"
@@ -245,18 +275,19 @@ jobs:
           line="SHA-256 of HeroPath-$VERSION.apk: $hash"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
           flags=()
-          if [ "$PRERELEASE" = "true" ] || [ "$MODE" = "prerelease" ]; then flags+=(--prerelease); fi
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            is_pre=$(gh release view "$TAG" --repo "$REPO" --json isPrerelease --jq .isPrerelease)
-            if [ "$MODE" = "prerelease" ] && [ "$is_pre" != "true" ]; then
-              echo "::error::Release $TAG exists and is not a pre-release. Refusing to overwrite it from a dispatched ref."
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); fi
+          existing=$(gh release list --repo "$REPO" --limit 200 --json tagName,isDraft,isPrerelease \
+            | jq -r --arg tag "$TAG" '.[] | select(.tagName == $tag) | "\(.isDraft) \(.isPrerelease)"')
+          if [ -n "$existing" ]; then
+            is_draft=${existing% *}
+            is_pre=${existing#* }
+            if [ "$is_draft" != "true" ] && { [ "$MODE" = "release" ] || [ "$is_pre" != "true" ]; }; then
+              echo "::error::Release $TAG already exists and is published (pre-release: $is_pre). Refusing to overwrite it. Delete the release first or use a new tag."
               exit 1
             fi
             gh release upload "$TAG" "$file" --clobber --repo "$REPO"
             body=$(gh release view "$TAG" --repo "$REPO" --json body --jq .body | grep -v '^SHA-256 of HeroPath-' || true)
             gh release edit "$TAG" --repo "$REPO" --notes "$body"$'\n\n'"$line"
-          elif [ "$MODE" = "prerelease" ]; then
-            gh release create "$TAG" "$file" --repo "$REPO" --title "$TAG" --target "$SHA" --generate-notes --notes "$line" "${flags[@]}"
           else
             gh release create "$TAG" "$file" --repo "$REPO" --title "$TAG" --verify-tag --generate-notes --notes "$line" "${flags[@]}"
           fi

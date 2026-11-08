@@ -13,8 +13,11 @@ public partial class WorkflowSafetyTests
     public static TheoryData<string> Workflows => [.. WorkflowFiles()];
 
     [Fact]
-    public void Workflows_ExistAndAndroidIsAmongThem() =>
+    public void Workflows_ExistAndBothAndroidWorkflowsAreAmongThem()
+    {
         Assert.Contains("android.yml", WorkflowFiles());
+        Assert.Contains("android-build.yml", WorkflowFiles());
+    }
 
     [Theory]
     [MemberData(nameof(Workflows))]
@@ -56,8 +59,69 @@ public partial class WorkflowSafetyTests
         var text = ReadCode("android.yml");
 
         Assert.Contains("workflow_dispatch", text);
-        Assert.Contains("prerelease_tag", text);
         Assert.Contains("android-v*", text);
+        Assert.DoesNotContain("prerelease_tag", text);
+        Assert.DoesNotContain("inputs", text);
+        Assert.DoesNotContain("pull_request", text);
+    }
+
+    [Fact]
+    public void AndroidWorkflow_RunsTheBuildInTheSigningEnvironment_AndOnlyThere()
+    {
+        var text = ReadCode("android.yml");
+
+        Assert.Contains("environment: android-signing", Job(text, "build"));
+        Assert.DoesNotContain("environment:", Job(text, "guard"));
+        Assert.DoesNotContain("environment:", Job(text, "release"));
+        Assert.Equal(1, text.Split("environment:").Length - 1);
+    }
+
+    [Fact]
+    public void AndroidWorkflow_ChecksTheFinalReleaseTagInAJobThatTheBuildNeeds()
+    {
+        var text = ReadCode("android.yml");
+        var guard = Job(text, "guard");
+        var build = Job(text, "build");
+
+        Assert.Matches(@"(?m)^    needs:\s*guard\s*$", build);
+        Assert.True(text.IndexOf("\n  guard:", StringComparison.Ordinal) < text.IndexOf("\n  build:", StringComparison.Ordinal), "guard must be declared before build.");
+        Assert.Contains("compare/main", guard);
+        Assert.Contains("ci.yml/runs", guard);
+        Assert.DoesNotContain("compare/main", build);
+        Assert.DoesNotContain("secrets.", guard);
+        Assert.DoesNotContain("secrets.", Job(text, "release"));
+        Assert.Contains("contents: write", Job(text, "release"));
+        Assert.DoesNotContain("contents: write", guard);
+        Assert.DoesNotContain("contents: write", build);
+    }
+
+    [Fact]
+    public void AndroidWorkflow_ChecksTheTagFormatWithStrictRegexes_AndTheApkForInternet()
+    {
+        var text = ReadCode("android.yml");
+
+        Assert.Contains("-cnotmatch", text);
+        Assert.Contains("android.permission.INTERNET", Job(text, "build"));
+        Assert.Contains("aapt2", Job(text, "build"));
+        Assert.Contains("isDraft", Job(text, "release"));
+    }
+
+    [Fact]
+    public void AndroidBuildWorkflow_BuildsWithoutSecretsSigningOrWriteAccess()
+    {
+        var text = ReadCode("android-build.yml");
+
+        Assert.Contains("pull_request", text);
+        Assert.Contains("workflow_dispatch", text);
+        Assert.Contains("src/Hosts/HeroPath.Maui/**", text);
+        Assert.Contains("net10.0-android", text);
+        Assert.Contains("--verify-no-changes", text);
+        Assert.DoesNotContain("secrets.", text);
+        Assert.DoesNotContain("environment:", text);
+        Assert.DoesNotContain("write", text);
+        Assert.DoesNotContain("AndroidKeyStore", text);
+        Assert.DoesNotContain("AndroidSigning", text);
+        Assert.DoesNotContain("tags:", text);
     }
 
     [Fact]
@@ -86,6 +150,14 @@ public partial class WorkflowSafetyTests
         Assert.True(releaseStart > 0, "Job release not found.");
         Assert.DoesNotContain("contents: write", text[..releaseStart]);
         Assert.Contains("contents: write", text[releaseStart..]);
+    }
+
+    private static string Job(string code, string name)
+    {
+        var start = code.IndexOf($"\n  {name}:", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Job {name} not found.");
+        var next = JobStartRegex().Match(code, start + 1);
+        return next.Success ? code[start..next.Index] : code[start..];
     }
 
     private static string[] WorkflowFiles() =>
@@ -146,6 +218,9 @@ public partial class WorkflowSafetyTests
 
     [GeneratedRegex(@"^(?<indent>\s*(?:-\s+)?)run:\s*(?<value>.*)$")]
     private static partial Regex RunKeyRegex();
+
+    [GeneratedRegex(@"\n  [a-z][a-z0-9-]*:[ \t]*\n")]
+    private static partial Regex JobStartRegex();
 
     [GeneratedRegex(@"\$\{\{.*?\}\}")]
     private static partial Regex ExpressionRegex();

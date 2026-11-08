@@ -603,8 +603,8 @@ Die Oberfläche wird so gebaut, dass später ein .NET-MAUI-Blazor-Hybrid-Projekt
 | Standard-Levels | Eingebettete JSON-Ressourcen in `Modules.Levels` | gleich | keine nötig |
 | Sprache | `CultureInfo` plus `IAppStorage` | gleich | `IAppStorage` |
 | Level-Export | Datei-Download per JS-Modul (`BrowserFileDownload`, `file-download.js`) | Datei im App-Cache mit bereinigtem Namen (`ExportFiles`), dann Teilen-Dialog (`MauiFileDownload`, `Share`), auf dem Gerät noch nicht gemessen | `IFileDownload` (Stand nach M5, ersetzt den ursprünglich geplanten `ILevelFileService`) |
-| Dokumentsprache | `<html lang>` per JS Interop (`BrowserDocumentLanguage`) | ohne Wirkung (stille Vorgabe `NullDocumentLanguage` aus `AddSharedUI()`) | `IDocumentLanguage` |
-| Sound | Web Audio (`BrowserSoundPlayer`, `sound.js`) | Kopie von `sound.js` im MAUI-Host (`MauiSoundPlayer`), Wirkung im Android-WebView auf dem Gerät unverifiziert | `ISoundPlayer` |
+| Dokumentsprache | `<html lang>` per JS Interop (`BrowserDocumentLanguage`) | `<html lang>` per JS Interop wie im Web (`MauiDocumentLanguage`, eigene Kopie, der Host darf den Web-Host nicht referenzieren), nicht erreichbares Interop bleibt still. Ohne Registrierung gilt die stille Vorgabe `NullDocumentLanguage` aus `AddSharedUI()` | `IDocumentLanguage` |
+| Sound | Web Audio (`BrowserSoundPlayer`, `sound.js`) | eigene Kopie von `sound.js` im MAUI-Host (`MauiSoundPlayer`; die Kopien beider Hosts müssen gleich bleiben, `HostReferenceTests` prüft das), im Emulator hörbar (Benutzer, 2026-11-08), auf einem echten Gerät nicht geprüft | `ISoundPlayer` |
 | Tastaturkürzel | Listener auf `document` (`BrowserKeyboardShortcuts`, `keyboard.js`) | Touch ohne Tastatur, stille Subscription (`NoOpKeyboardShortcuts`) | `IKeyboardShortcuts` |
 | Level-Import | Blazors `InputFile` (Dateiauswahl des Browsers) | Dateiauswahl der Plattform | keine Schnittstelle. Der MAUI-`BlazorWebView` bringt `BlazorWebChromeClient.OnShowFileChooser` mit (im installierten Paket 10.0.20 gefunden), Funktion auf dem Gerät unverifiziert |
 | Bedienung | Maus, HTML5 Drag & Drop | Touch im WebView | Klick-zum-Hinzufügen als Alternative |
@@ -789,7 +789,8 @@ HeroPath/
    ├─ Projektidee.md
    ├─ Architektur C4.md
    ├─ Projekt_Kontext.md
-   ├─ requirements.md, plan.md         Anforderung und Plan von M6 (aktueller Meilenstein)
+   ├─ requirements.md, plan.md         Anforderung und Plan von M7 (aktueller Meilenstein)
+   ├─ requirements-M6.md, plan-M6.md   Anforderung und Plan von M6
    ├─ requirements-M5.md, plan-M5.md   Anforderung und Plan von M5
    ├─ requirements-M4.md, plan-M4.md   Anforderung und Plan von M4
    ├─ requirements-M3.md, plan-M3.md   Anforderung und Plan von M3

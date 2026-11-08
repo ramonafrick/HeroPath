@@ -25,8 +25,9 @@ public static class MauiProgram
             .AddLevelsModule()
             .AddGameModule();
 
-        // Registered after AddSharedUI() so the host wins. IDocumentLanguage keeps the silent default of AddSharedUI().
+        // Registered after AddSharedUI() so the host wins over the silent default of IDocumentLanguage.
         builder.Services.AddSingleton<IAppStorage>(_ => new FileAppStorage(Path.Combine(FileSystem.AppDataDirectory, "storage"), MaxStoredLength));
+        builder.Services.AddScoped<IDocumentLanguage, MauiDocumentLanguage>();
         builder.Services.AddScoped<IFileDownload, MauiFileDownload>();
         builder.Services.AddScoped<ISoundPlayer, MauiSoundPlayer>();
         builder.Services.AddScoped<IKeyboardShortcuts, NoOpKeyboardShortcuts>();

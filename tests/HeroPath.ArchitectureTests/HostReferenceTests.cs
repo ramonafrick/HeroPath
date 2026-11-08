@@ -68,6 +68,22 @@ public class HostReferenceTests
         });
     }
 
+    [Fact]
+    public void MauiSoundScript_IsIdenticalToTheWebSoundScript()
+    {
+        var web = Path.Combine(_root, "src", "Hosts", "HeroPath.Web", "wwwroot", "js", "sound.js");
+        var maui = Path.Combine(_root, "src", "Hosts", "HeroPath.Maui", "wwwroot", "js", "sound.js");
+
+        Assert.True(File.Exists(web), "Missing " + web);
+        Assert.True(File.Exists(maui), "Missing " + maui);
+        Assert.True(
+            Normalise(File.ReadAllText(web)) == Normalise(File.ReadAllText(maui)),
+            "The sound script exists once per host and the two copies must stay identical (line endings aside). "
+            + "Copy src/Hosts/HeroPath.Web/wwwroot/js/sound.js to src/Hosts/HeroPath.Maui/wwwroot/js/sound.js (or the other way round) after a change.");
+    }
+
+    private static string Normalise(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
     private static List<string> ReadProjectReferences(string projectPath) =>
     [
         .. XDocument.Load(projectPath).Descendants("ProjectReference")

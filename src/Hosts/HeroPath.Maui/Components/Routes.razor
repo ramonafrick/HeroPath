@@ -1,9 +1,12 @@
+@using HeroPath.Maui.Services
 @inject IServiceProvider Services
 
 @* The BlazorWebView creates its own service scope (PageContext, CreateAsyncScope), so the scoped LanguageService, SoundSettings and
    LevelRepository of the web host's startup cannot be initialised from the MauiApp provider: that would fill other instances.
    The scope's provider is injected here; the router stays out of the tree until the stored state is loaded, so the first render already
-   uses the stored language, sound setting and custom levels. LanguageService also sets the process-wide default cultures. *@
+   uses the stored language, sound setting and custom levels. LanguageService also sets the process-wide default cultures.
+   A failing step is skipped (StartupSteps), so the app always starts, with the defaults of that step. Until then an empty, text-free
+   placeholder is shown, so no new text is needed. *@
 @if (_ready)
 {
     <Router AppAssembly="typeof(PlayPage).Assembly"
@@ -15,15 +18,26 @@
         </Found>
     </Router>
 }
+else
+{
+    <div class="startup-placeholder" aria-busy="true"></div>
+}
 
 @code {
     private bool _ready;
 
     protected override async Task OnInitializedAsync()
     {
-        await Services.ApplyStoredCultureAsync();
-        await Services.ApplyStoredSoundAsync();
-        await Services.LoadCustomLevelsAsync();
-        _ready = true;
+        try
+        {
+            await StartupSteps.RunAsync(
+                () => Services.ApplyStoredCultureAsync(),
+                () => Services.ApplyStoredSoundAsync(),
+                () => Services.LoadCustomLevelsAsync());
+        }
+        finally
+        {
+            _ready = true;
+        }
     }
 }
