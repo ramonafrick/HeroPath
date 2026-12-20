@@ -100,6 +100,21 @@
                 @onclick="() => SelectLevel(level.Id)">
             <span class="level-card-name">@LevelsLocalizer.NameOf(level)</span>
         </button>
+        @if (Repository.IsCustom(level.Id))
+        {
+            <span class="level-card-actions">
+                <button type="button"
+                        class="level-action level-play"
+                        data-testid="@($"level-play-{level.Id}")"
+                        aria-label="@GameLocalizer["Level_PlayNamed", LevelsLocalizer.NameOf(level)]"
+                        @onclick="() => Play(level.Id)">@GameLocalizer["Level_Play"]</button>
+                <button type="button"
+                        class="level-action level-edit"
+                        data-testid="@($"level-edit-{level.Id}")"
+                        aria-label="@GameLocalizer["Level_EditNamed", LevelsLocalizer.NameOf(level)]"
+                        @onclick="() => Edit(level.Id)">@GameLocalizer["Level_Edit"]</button>
+            </span>
+        }
         @if (Progress.IsSolved(level.Id))
         {
             <svg class="level-solved-badge" data-testid="@($"level-solved-{level.Id}")" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

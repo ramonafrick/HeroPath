@@ -294,6 +294,22 @@
     <value>Zu meinen Levels</value>
     <comment>Link at the top of the start page that jumps to the section with the child's own levels.</comment>
   </data>
+  <data name="Level_Play" xml:space="preserve">
+    <value>Spielen</value>
+    <comment>Button on a custom level card of the start page: starts this level at once.</comment>
+  </data>
+  <data name="Level_Edit" xml:space="preserve">
+    <value>Bearbeiten</value>
+    <comment>Button on a custom level card of the start page: opens this level in the editor.</comment>
+  </data>
+  <data name="Level_PlayNamed" xml:space="preserve">
+    <value>{0} spielen</value>
+    <comment>Accessible name of the play button of a custom level card. {0} is the level name.</comment>
+  </data>
+  <data name="Level_EditNamed" xml:space="preserve">
+    <value>{0} bearbeiten</value>
+    <comment>Accessible name of the edit button of a custom level card. {0} is the level name.</comment>
+  </data>
   <data name="Start_Build" xml:space="preserve">
     <value>Level bauen</value>
     <comment>Button on the start page that opens the level editor.</comment>

@@ -86,6 +86,15 @@ public partial class StartPage : LocalizedComponentBase
 
     private void Build() => Navigation.NavigateTo("editor");
 
+    /// <summary>Starts the given level at once with the hero and name from the form (the buttons on the child's own level cards).</summary>
+    private void Play(string id)
+    {
+        _levelId = id;
+        Go();
+    }
+
+    private void Edit(string id) => Navigation.NavigateTo($"editor/{id}");
+
     private void Go()
     {
         Choice.Choose(_avatar, _name, _levelId);
