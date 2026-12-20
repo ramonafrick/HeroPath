@@ -26,32 +26,31 @@ Android installiert nur signierte Apps. Die Signatur ist die Identität der App:
 
 ### Keystore erzeugen
 
-Auf dem eigenen Rechner, **nicht** im Repository-Ordner (JDK nötig; die neueste Version verwenden):
+Auf dem eigenen Rechner, **nicht** im Repository-Ordner. Ablage: `C:\Users\ramon\heropath-signing` (JDK nötig; `keytool` liegt in `%JAVA_HOME%\bin`, der JDK-Pfad steht in Abschnitt 5):
 
 ```powershell
-keytool -genkeypair -v -keystore heropath.keystore -alias heropath -keyalg RSA -keysize 2048 -validity 10000
+New-Item -ItemType Directory -Force C:\Users\ramon\heropath-signing | Out-Null
+Set-Location C:\Users\ramon\heropath-signing
+& "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -v -keystore heropath.keystore -alias heropath -keyalg RSA -keysize 2048 -validity 10000
 ```
 
 `-validity 10000` sind rund 27 Jahre (Android verlangt mindestens 25). Beim Passwort-Abfragen ein starkes Passwort wählen. Den Key-Passwort-Prompt mit Enter bestätigen (= gleiches Passwort): Der Standard-Keystore-Typ geht davon aus, dass Key- und Keystore-Passwort gleich sind, deshalb gibt es im Workflow nur **ein** Passwort-Secret.
 
 **Backup:** Keystore-Datei, Alias und Passwort getrennt vom Repository sichern, am besten an zwei Orten (Passwort-Manager und verschlüsselter USB-Stick). Geht einer davon verloren, lässt sich die App nie mehr aktualisieren. Den Keystore niemals committen (`*.keystore` steht in `.gitignore`).
 
-### Als Secrets eintragen: Environment `android-signing`
+### Als Repository-Secrets eintragen (wie bei MiniMate)
 
-Die drei Secrets gehören **nicht** als Repository-Secrets ins Repository, sondern als **Environment-Secrets** eines Environments namens `android-signing`. Nur ein Job, der dieses Environment verwendet und dessen Branch oder Tag das Environment erlaubt, kommt an die Secrets. Ohne Environment könnte jeder Workflow-Lauf von jedem Branch (oder jedem Tag auf einem beliebigen Commit) die Signierschlüssel lesen.
+Drei **Repository-Secrets**, wie in MiniMate (`docs/Release.md` dort). Es gibt kein Environment: Jeder Lauf dieses Repositories, der den Workflow `Android` ausführt, kommt an die Secrets. Das heisst: wer `android-v*`-Tags pushen oder den Workflow auf einem Branch starten darf, kann den Signierschlüssel benutzen. Darum Schritt 3 unten (Tag-Ruleset) und kein Fremder mit Schreibrechten im Repository.
 
-Keystore als Base64-Text ausgeben (PowerShell) und in die Zwischenablage legen:
+Keystore als Base64-Text in die Zwischenablage legen (PowerShell):
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("heropath.keystore")) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\Users\ramon\heropath-signing\heropath.keystore")) | Set-Clipboard
 ```
 
-Einrichtung auf GitHub (einmalig, nur Repository-Admins können das):
+Einrichtung auf GitHub (einmalig):
 
-1. Repository > Settings > Environments > **New environment**, Name genau `android-signing`.
-2. **Deployment branches and tags** auf **Selected branches and tags** stellen. Mit **Add deployment branch or tag rule** zwei Regeln anlegen (Branch und Tag werden einzeln konfiguriert): Ref type **Branch** mit Muster `main`, und Ref type **Tag** mit Muster `android-v*`. Damit laufen Builds mit Secrets nur von `main` (Run workflow) und von Tags `android-v…`.
-3. Optional: **Required reviewers** eintragen (zum Beispiel sich selbst). Jeder Lauf, der die Secrets braucht, wartet dann auf eine Freigabe in der Actions-Oberfläche.
-4. Unter **Environment secrets** > Add secret drei Secrets anlegen, genau diese Namen:
+1. Repository > Settings > Secrets and variables > Actions > **New repository secret**, drei Secrets mit genau diesen Namen:
 
    | Secret | Inhalt |
    |---|---|
@@ -59,24 +58,23 @@ Einrichtung auf GitHub (einmalig, nur Repository-Admins können das):
    | `ANDROID_KEY_ALIAS` | der Alias (im Beispiel `heropath`) |
    | `ANDROID_KEYSTORE_PASSWORD` | das Passwort (gilt für Keystore und Key) |
 
-5. **Tags schützen:** Settings > Rules > Rulesets > New ruleset > **New tag ruleset**. Enforcement `Active`, Ziel: Tags mit dem Muster `android-v*`. Die Regeln **Restrict creations** (und sinnvollerweise **Restrict updates** und **Restrict deletions**) aktivieren, Bypass-Liste nur die Maintainer (zum Beispiel die Rolle Repository admin). Dann können nur diese Personen `android-v*`-Tags anlegen.
-6. **Repository-Secrets mit denselben Namen löschen** (Settings > Secrets and variables > Actions > Repository secrets), falls es sie gibt oder früher gab. Ein Environment, das im Workflow steht, aber nicht existiert, legt GitHub beim ersten Lauf **automatisch ohne Schutzregeln und ohne Secrets** an (GitHub Docs, «Manage environments»: «Running a workflow that references an environment that does not exist will create an environment with the referenced name … the newly created environment will not have any protection rules or secrets configured», <https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments>, am 2026-11-08 gelesen). Wer das Environment vergisst, hat also ein ungeschütztes Environment, und gleichnamige Repository-Secrets wären weiterhin lesbar. Reihenfolge deshalb: erst die Schritte 1 bis 5, dann den ersten Lauf.
+2. Danach die Zwischenablage leeren (die Base64-Zeichenkette enthält den Schlüssel).
+3. **Tags schützen** (empfohlen): Settings > Rules > Rulesets > New ruleset > **New tag ruleset**. Enforcement `Active`, Ziel: Tags mit dem Muster `android-v*`. Die Regeln **Restrict creations** (und sinnvollerweise **Restrict updates** und **Restrict deletions**) aktivieren, Bypass-Liste nur die Maintainer (zum Beispiel die Rolle Repository admin).
 
 Der Workflow bricht sofort mit einer klaren Meldung ab, wenn eines der drei Secrets fehlt. Er schreibt nie einen Wert ins Log. Der Keystore wird nur nach `$RUNNER_TEMP` entschlüsselt (nie in den Arbeitsordner) und am Ende des Laufs gelöscht.
 
-Folge der Regeln: Ein Lauf von einem anderen Branch als `main` bekommt keinen Zugriff auf das Environment, der Build-Job wird dann abgelehnt, bevor ein Schritt läuft. Das ist gewollt. Dass GitHub die Branch- und Tag-Regeln genau so anwendet, steht in der Dokumentation, wurde aber an diesem Repository noch nicht ausprobiert.
-
+Entscheid (2026-12-20, auf Wunsch des Benutzers): Repository-Secrets statt eines Environments `android-signing`, damit es wie bei MiniMate funktioniert. Das frühere Environment (Branch- und Tag-Regeln, Freigabe) schützte den Schlüssel stärker. Wer das wieder will: `environment: android-signing` im Job `build` ergänzen, die Secrets dorthin verschieben und die Repository-Secrets löschen.
 ## 4. Workflow starten, Release erstellen
 
 Der Workflow `Android` (`.github/workflows/android.yml`) hat drei Jobs:
 
 1. `guard` (ohne Secrets): liest Tag und Version (strenge Muster) und prüft bei einem **endgültigen** Release-Tag, dass der Commit auf `main` liegt und dort ein grünes `CI` hat (wie in `package.yml`). Schlägt das fehl, wird der Build-Job nie gestartet, die Secrets bleiben unberührt.
-2. `build` (`windows-latest`, braucht `guard`, läuft im Environment `android-signing`): baut die signierte APK (`dotnet publish -f net10.0-android -c Release`), prüft sie mit `apksigner verify`, gibt die SHA-256 aus, prüft mit `aapt2`, dass `android.permission.INTERNET` fehlt, und legt die APK als Workflow-Artefakt `HeroPath-apk` ab.
+2. `build` (`ubuntu-latest`, braucht `guard`): baut die signierte APK (`dotnet publish -f net10.0-android -c Release`), prüft sie mit `apksigner verify`, gibt die SHA-256 aus, prüft mit `aapt2`, dass `android.permission.INTERNET` fehlt, und legt die APK als Workflow-Artefakt `HeroPath-apk` ab.
 3. `release` (nur bei einem Tag): legt das GitHub Release an. Ein bestehendes **veröffentlichtes** Release wird nie überschrieben. Ersetzt werden dürfen nur ein Entwurf (Draft) und, bei einem Pre-release-Tag, ein bestehendes Pre-release.
 
 | Auslöser | Ergebnis |
 |---|---|
-| Actions > Android > Run workflow (gewählter Branch oder Tag) | nur Artefakt (Version `0.0.0-dev`), kein Release. Ob dabei Secrets verfügbar sind, entscheiden die Regeln des Environments (Abschnitt 3): von `main` ja, von anderen Branches nein |
+| Actions > Android > Run workflow (gewählter Branch oder Tag) | nur Artefakt (Version `0.0.0-dev`), kein Release. Die Repository-Secrets sind von jedem Branch aus verfügbar, die APK ist also signiert |
 | Tag `android-vX.Y.Z-suffix` pushen, z. B. `android-v0.1.0-test1` | Artefakt und GitHub **Pre-release** vom getaggten Commit, auch von einem Branch. Zum Testen vor dem Merge, kein `main`-Zwang |
 | Tag `android-vX.Y.Z` (ohne Suffix) pushen | Artefakt und endgültiges Release. Der Commit muss auf `main` liegen und dort ein grünes `CI` haben |
 
@@ -130,14 +128,13 @@ Fazit: Im Emulator ist alles ausser Export und Import in Ordnung (Ziehen im Emul
 
 ## 7. Bekannte Einschränkungen
 
-- **Workflows nicht gelaufen:** `android.yml` und `android-build.yml` wurden noch nicht in GitHub Actions ausgeführt. Unverifiziert sind ausserdem das Environment `android-signing` mit seinen Regeln (Abschnitt 3), der Release-Schritt (Entwurf-Prüfung mit `gh release list`, Entwürfe über den Tag zu finden) und: Workload-ID `maui-android` auf `windows-latest` (die Microsoft-Anleitung nennt sie für Linux; unter Windows steht dort `maui`), die Manifest-Version der Workload auf dem Runner gegenüber der lokalen (SDK 10.0.401, Android-Manifest 36.1.69), die JDK-Version von `InstallAndroidDependencies` (lokal läuft JDK 21) und der Pfad der signierten APK. Ein Fehler zeigt sich im ersten Probelauf.
+- **Workflows nicht gelaufen:** `android.yml` und `android-build.yml` wurden noch nicht in GitHub Actions ausgeführt. Unverifiziert sind ausserdem der Release-Schritt (Entwurf-Prüfung mit `gh release list`, Entwürfe über den Tag zu finden) und: Workload-ID `maui-android` auf `ubuntu-latest` (die Microsoft-Anleitung nennt sie für Linux), die Manifest-Version der Workload auf dem Runner gegenüber der lokalen (SDK 10.0.401, Android-Manifest 36.1.69), die JDK-Version von `InstallAndroidDependencies` (lokal läuft JDK 21) und der Pfad der signierten APK. Ein Fehler zeigt sich im ersten Probelauf.
 - `ubuntu-latest` ist als Runner nicht ausprobiert.
 - **Debug und Release unterscheiden sich:** Debug nutzt Fast Deployment und ist mit Debug-Keystore signiert, Release ist getrimmt und mit dem eigenen Keystore signiert. Release-spezifische Fehler (Trimmen, Satelliten-Assemblies der Sprachen) zeigen sich erst mit der echten APK; deshalb die Checkliste mit der Release-APK wiederholen.
 - **INTERNET-Berechtigung (lokal geprüft am 2026-11-08):** Die App braucht kein Netz. Das eigene `Platforms/Android/AndroidManifest.xml` deklariert keine Berechtigung. Im zusammengeführten **Debug**-Manifest (`obj/Debug/net10.0-android/AndroidManifest.xml`) steht `android.permission.INTERNET` (das .NET-SDK fügt sie für Fast Deployment und Debugging ein). Im zusammengeführten **Release**-Manifest (`obj/Release/net10.0-android/android/AndroidManifest.xml`) und in der gebauten Release-APK steht sie **nicht**: `aapt2 dump permissions` (Build-Tools 36.0.0) listet dort nur `io.github.ramonafrick.heropath.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Gebaut wurde lokal mit `dotnet build src/Hosts/HeroPath.Maui -f net10.0-android -c Release -p:AndroidPackageFormats=apk` (mit dem Test-Schlüssel des SDK signiert, nicht mit dem eigenen Keystore). Deshalb gibt es keine Manifest-Änderung, und Debug bleibt unverändert. `android.yml` bricht den Lauf ab, falls `aapt2 dump permissions` auf der fertigen APK doch `android.permission.INTERNET` zeigt (auf dem Runner noch nie gelaufen). Von Hand: `aapt2 dump permissions HeroPath-<Version>.apk` aus `%LOCALAPPDATA%\Android\Sdk\build-tools\<Version>`.
 - Kein iOS, kein Mac-Catalyst, kein Play Store (also keine automatischen Updates; Updates sind manuell, Abschnitt 2).
 - Eine APK mit dem Debug-Keystore oder fremdem Keystore lässt sich nicht über die Release-App installieren.
 - Quellen: Microsoft Learn «Publish an Android app using the command line» (Signierung, `env:`-Präfix für Passwörter, `keytool`), «Install .NET MAUI» (Workload), «Dependencies» von .NET für Android (`InstallAndroidDependencies`).
-- Weitere Quelle: GitHub Docs «Manage environments» (Environment-Secrets, Deployment branches and tags, automatisches Anlegen eines fehlenden Environments), <https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments>.
 
 ## 8. Merge-Checkliste vor dem Zukunftstag / Merge nach main
 
@@ -181,6 +178,6 @@ Oberstes Ziel: Die Web-App, die am Zukunftstag läuft, darf sich durch M7 nicht 
 - Export und Import auf einem **echten Handy** prüfen (Teilen-Dialog, Dateiauswahl). Im Emulator ungeprüft.
 - Ein **echtes Tablet** und ein echtes Handy durch die Geräte-Checkliste (Abschnitt 6) führen.
 - Der **erste Lauf von `android.yml`** (am besten als Pre-release-Tag wie `android-v0.1.0-test1` vom Branch) und von `android-build.yml`: Workload-ID, Android-SDK, Signierung, INTERNET-Prüfung, Release-Schritt.
-- **Environment `android-signing`** einrichten (Abschnitt 3: Environment, Branch- und Tag-Regeln, Secrets als Environment-Secrets, Tag-Ruleset, gleichnamige Repository-Secrets löschen).
+- **Keystore und drei Repository-Secrets** einrichten (Abschnitt 3), dazu das Tag-Ruleset für `android-v*`.
 - Tab-Reihenfolge im Querformat: bekannte, dokumentierte Abweichung (Skill `blazor-ui`, Regel 4).
 - Die Merge-Checkliste (Abschnitt 8) ist noch nicht durchlaufen.

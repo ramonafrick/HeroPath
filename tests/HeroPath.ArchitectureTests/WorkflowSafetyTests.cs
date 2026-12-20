@@ -66,14 +66,15 @@ public partial class WorkflowSafetyTests
     }
 
     [Fact]
-    public void AndroidWorkflow_RunsTheBuildInTheSigningEnvironment_AndOnlyThere()
+    public void AndroidWorkflow_UsesRepositorySecrets_AndNoEnvironment_AndOnlyTheBuildJobReadsThem()
     {
         var text = ReadCode("android.yml");
 
-        Assert.Contains("environment: android-signing", Job(text, "build"));
-        Assert.DoesNotContain("environment:", Job(text, "guard"));
-        Assert.DoesNotContain("environment:", Job(text, "release"));
-        Assert.Equal(1, text.Split("environment:").Length - 1);
+        Assert.DoesNotContain("environment:", text);
+        Assert.Contains("secrets.ANDROID_KEYSTORE_BASE64", Job(text, "build"));
+        Assert.Contains("secrets.ANDROID_KEY_ALIAS", Job(text, "build"));
+        Assert.Contains("secrets.ANDROID_KEYSTORE_PASSWORD", Job(text, "build"));
+        Assert.Equal("ubuntu-latest", Regex.Match(Job(text, "build"), @"(?m)^    runs-on:\s*(\S+)").Groups[1].Value);
     }
 
     [Fact]

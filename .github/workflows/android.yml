@@ -1,14 +1,13 @@
 name: Android
 
-# Builds the signed APK of src/Hosts/HeroPath.Maui (docs/Android.md).
+# Builds the signed APK of src/Hosts/HeroPath.Maui (docs/Android.md). Same setup as MiniMate.
 #   - push of a tag android-v<major>.<minor>.<patch>-<suffix>: PRE-release from the tagged commit (any branch, so a branch can be tested before the merge)
 #   - push of a tag android-v<major>.<minor>.<patch>: final release; job guard requires the commit on main with a green CI run
 #   - workflow_dispatch: build and workflow artifact of the selected ref only
-# The signing secrets are ENVIRONMENT secrets of the environment android-signing (Settings > Environments). The build job is the only one
-# that uses the environment, and it needs the guard job, so a final-release tag on a commit outside main never reaches the secrets.
-# Which branches and tags may use the environment is set in the environment (docs/Android.md, Abschnitt 3).
-# Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS, ANDROID_KEYSTORE_PASSWORD. Never print them: they only reach the steps that need them,
-# as environment variables.
+# Signing secrets are REPOSITORY secrets (Settings > Secrets and variables > Actions): ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
+# ANDROID_KEYSTORE_PASSWORD. Never print them: they only reach the steps that need them, as environment variables.
+# Without them the build fails on purpose. Anyone who can push an android-v* tag or run this workflow on a branch can use them,
+# so a tag ruleset limiting who may create android-v* tags is advised (docs/Android.md).
 
 on:
   workflow_dispatch:
@@ -66,7 +65,7 @@ jobs:
           Write-Host "Version $version, mode $publish"
 
       # A final release only for a commit on main with a green CI run (same check as package.yml). A pre-release tag is meant for
-      # testing a branch before the merge, so it skips the check. The tag push itself is limited by the environment and a tag ruleset.
+      # testing a branch before the merge, so it skips the check. The tag push itself should be limited by a tag ruleset.
       - name: Check that the final-release tag is on main and CI is green
         if: steps.resolve.outputs.publish == 'release'
         run: |
@@ -84,11 +83,9 @@ jobs:
 
   build:
     needs: guard
-    # Environment secrets: only reachable if the environment allows this branch or tag (docs/Android.md).
-    environment: android-signing
-    # windows-latest follows plan D9: the example MAUI workflow researched there uses it, and the other HeroPath
-    # packaging workflow runs on it. ubuntu-latest is unverified (not tried), so it is not used here.
-    runs-on: windows-latest
+    # ubuntu-latest like MiniMate (its Android workflow follows the same steps). Unverified for HeroPath until the first run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -98,8 +95,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      # Workload id: maui-android (Microsoft Learn "Install .NET MAUI" names it for Linux; the Android part of the
-      # `maui` workload on Windows). Unverified on the runner: the version of the manifest comes from the installed SDK.
+      # Workload id: maui-android (Microsoft Learn "Install .NET MAUI" names it for Linux).
       - name: Install the MAUI Android workload
         run: |
           dotnet --version
@@ -110,136 +106,89 @@ jobs:
       - name: Install Android SDK and JDK
         run: >
           dotnet build src/Hosts/HeroPath.Maui -t:InstallAndroidDependencies -f net10.0-android
-          "-p:AndroidSdkDirectory=$env:RUNNER_TEMP\android-sdk"
-          "-p:JavaSdkDirectory=$env:RUNNER_TEMP\jdk"
+          "-p:AndroidSdkDirectory=$RUNNER_TEMP/android-sdk"
+          "-p:JavaSdkDirectory=$RUNNER_TEMP/jdk"
           -p:AcceptAndroidSDKLicenses=True
 
       - name: Format check (Maui host)
         run: dotnet format src/Hosts/HeroPath.Maui/HeroPath.Maui.csproj --verify-no-changes
 
       - name: Check that the signing secrets exist
-        shell: pwsh
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          $missing = @()
-          if (-not $env:KEYSTORE_BASE64) { $missing += 'ANDROID_KEYSTORE_BASE64' }
-          if (-not $env:KEY_ALIAS) { $missing += 'ANDROID_KEY_ALIAS' }
-          if (-not $env:KEYSTORE_PASSWORD) { $missing += 'ANDROID_KEYSTORE_PASSWORD' }
-          if ($missing.Count -gt 0) {
-            Write-Host "::error::Missing secrets of the environment android-signing: $($missing -join ', '). See docs/Android.md, section Keystore und Secrets."
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See docs/Android.md, section Keystore und Secrets."
             exit 1
-          }
+          fi
 
       - name: Decode the keystore
-        shell: pwsh
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $path = Join-Path $env:RUNNER_TEMP 'heropath.keystore'
-          try {
-            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEYSTORE_BASE64.Trim()))
-          } catch {
-            Write-Host '::error::ANDROID_KEYSTORE_BASE64 is not valid base64.'
-            exit 1
-          }
-          "ANDROID_KEYSTORE_PATH=$path" >> $env:GITHUB_ENV
+          path="$RUNNER_TEMP/heropath.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$path" || { echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64."; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$path" >> "$GITHUB_ENV"
 
+      # ApplicationVersion (versionCode) must grow with every build, or Android refuses the update.
       - name: Publish the signed APK
-        shell: pwsh
         env:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           APP_VERSION: ${{ needs.guard.outputs.version }}
           RUN_NUMBER: ${{ github.run_number }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          # ApplicationVersion (versionCode) must grow with every build, or Android refuses the update.
-          dotnet publish src/Hosts/HeroPath.Maui -f net10.0-android -c Release `
-            -p:AndroidPackageFormats=apk `
-            -p:AndroidKeyStore=true `
-            "-p:AndroidSigningKeyStore=$env:ANDROID_KEYSTORE_PATH" `
-            "-p:AndroidSigningKeyAlias=$env:KEY_ALIAS" `
-            -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD `
-            -p:AndroidSigningStorePass=env:ANDROID_STORE_PASSWORD `
-            "-p:ApplicationVersion=$env:RUN_NUMBER" `
-            "-p:ApplicationDisplayVersion=$env:APP_VERSION" `
-            "-p:AndroidSdkDirectory=$env:RUNNER_TEMP\android-sdk" `
-            "-p:JavaSdkDirectory=$env:RUNNER_TEMP\jdk"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: >
+          dotnet publish src/Hosts/HeroPath.Maui -f net10.0-android -c Release
+          -p:AndroidPackageFormats=apk
+          -p:AndroidKeyStore=true
+          "-p:AndroidSigningKeyStore=$ANDROID_KEYSTORE_PATH"
+          "-p:AndroidSigningKeyAlias=$KEY_ALIAS"
+          -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD
+          -p:AndroidSigningStorePass=env:ANDROID_STORE_PASSWORD
+          "-p:ApplicationVersion=$RUN_NUMBER"
+          "-p:ApplicationDisplayVersion=${APP_VERSION%%-*}"
+          "-p:AndroidSdkDirectory=$RUNNER_TEMP/android-sdk"
+          "-p:JavaSdkDirectory=$RUNNER_TEMP/jdk"
 
       - name: Collect and verify the APK
-        id: apk
-        shell: pwsh
         env:
           APP_VERSION: ${{ needs.guard.outputs.version }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $publishDir = 'src/Hosts/HeroPath.Maui/bin/Release/net10.0-android/publish'
-          $apks = @(Get-ChildItem -Path $publishDir -Filter '*.apk' -Recurse)
-          $signed = @($apks | Where-Object { $_.Name -like '*-Signed.apk' })
-          if ($signed.Count -ne 1) {
-            Write-Host "::error::Expected exactly one *-Signed.apk in $publishDir, found $($signed.Count) (all apks: $($apks.Name -join ', '))."
-            exit 1
-          }
-          New-Item -ItemType Directory -Force artifacts | Out-Null
-          $target = "artifacts/HeroPath-$env:APP_VERSION.apk"
-          Copy-Item $signed[0].FullName $target
-
-          $sdk = Join-Path $env:RUNNER_TEMP 'android-sdk'
-          $apksigner = Get-ChildItem -Path (Join-Path $sdk 'build-tools') -Filter 'apksigner.bat' -Recurse |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $apksigner) {
-            Write-Host '::error::apksigner.bat not found in the Android SDK build-tools.'
-            exit 1
-          }
-          $java = Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'jdk') -Filter 'java.exe' -Recurse | Select-Object -First 1
-          if ($java) { $env:JAVA_HOME = $java.Directory.Parent.FullName }
-          & $apksigner.FullName verify --verbose --print-certs $target
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host '::error::apksigner verify failed.'
-            exit 1
-          }
-          $hash = (Get-FileHash -Algorithm SHA256 $target).Hash.ToLowerInvariant()
-          Write-Host "SHA-256 of $target : $hash"
-          "SHA-256 of HeroPath-$env:APP_VERSION.apk: $hash" >> $env:GITHUB_STEP_SUMMARY
+          publish=src/Hosts/HeroPath.Maui/bin/Release/net10.0-android/publish
+          signed=$(find "$publish" -name '*-Signed.apk')
+          [ "$(printf '%s\n' "$signed" | grep -c .)" -eq 1 ] || { echo "::error::Expected exactly one *-Signed.apk in $publish, found: $signed"; find "$publish" -name '*.apk'; exit 1; }
+          mkdir -p artifacts
+          target="artifacts/HeroPath-$APP_VERSION.apk"
+          cp "$signed" "$target"
+          bt=$(ls -d "$RUNNER_TEMP"/android-sdk/build-tools/* | sort -V | tail -1)
+          export JAVA_HOME=$(dirname "$(dirname "$(find "$RUNNER_TEMP/jdk" -name java -type f | head -1)")")
+          "$bt/apksigner" verify --verbose --print-certs "$target" || { echo "::error::apksigner verify failed."; exit 1; }
+          echo "SHA-256 of HeroPath-$APP_VERSION.apk: $(sha256sum "$target" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       # The app needs no network. A Debug build gets android.permission.INTERNET from the SDK (Fast Deployment), a Release build does not
       # (checked locally, docs/Android.md). This step keeps it that way.
       - name: Check that the APK does not request INTERNET
-        shell: pwsh
         env:
           APP_VERSION: ${{ needs.guard.outputs.version }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $target = "artifacts/HeroPath-$env:APP_VERSION.apk"
-          $aapt2 = Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'android-sdk/build-tools') -Filter 'aapt2.exe' -Recurse -ErrorAction SilentlyContinue |
-            Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $aapt2) {
-            Write-Host '::error::aapt2.exe not found in the Android SDK build-tools.'
+          bt=$(ls -d "$RUNNER_TEMP"/android-sdk/build-tools/* | sort -V | tail -1)
+          perms=$("$bt/aapt2" dump permissions "artifacts/HeroPath-$APP_VERSION.apk") || { echo "::error::aapt2 dump permissions failed."; exit 1; }
+          echo "$perms"
+          if grep -q 'android.permission.INTERNET' <<<"$perms"; then
+            echo "::error::The APK requests android.permission.INTERNET, but HeroPath needs no network (docs/Android.md, Bekannte Einschraenkungen)."
             exit 1
-          }
-          $permissions = @(& $aapt2.FullName dump permissions $target)
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host '::error::aapt2 dump permissions failed.'
-            exit 1
-          }
-          Write-Host ($permissions -join [Environment]::NewLine)
-          if ($permissions -match 'android\.permission\.INTERNET') {
-            Write-Host '::error::The APK requests android.permission.INTERNET, but HeroPath needs no network. Remove the permission from the Release build (docs/Android.md, Bekannte Einschraenkungen).'
-            exit 1
-          }
+          fi
 
       - name: Delete the decoded keystore
         if: always()
-        shell: pwsh
-        run: |
-          if ($env:ANDROID_KEYSTORE_PATH) { Remove-Item -LiteralPath $env:ANDROID_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue }
-          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP 'heropath.keystore') -Force -ErrorAction SilentlyContinue
+        run: rm -f "$RUNNER_TEMP/heropath.keystore"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
