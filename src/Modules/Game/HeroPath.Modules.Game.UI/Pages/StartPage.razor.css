@@ -143,6 +143,8 @@
 
 .level-preview {
     display: grid;
+    /* minmax(0, 1fr): an auto track would grow to the fixed board width and stick out of a narrow card, max-width alone does not stop it */
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     width: 100%;
     height: calc(15 * var(--hp-preview-cell));
