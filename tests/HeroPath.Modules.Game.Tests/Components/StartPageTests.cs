@@ -279,29 +279,30 @@ public class StartPageTests : CultureBunitContext
     }
 
     [Fact]
-    public async Task Render_OnlyCustomLevelCardsHavePlayAndEditButtons()
+    public async Task Render_OnlyCustomLevelCardsHaveAnEditButton()
     {
         await AddCustomLevelsAsync(("custom-a", "Mein Burgweg"));
 
         var page = Render<StartPage>();
 
-        Assert.Equal("Spielen", page.Find("[data-testid=level-play-custom-a]").TextContent);
         Assert.Equal("Bearbeiten", page.Find("[data-testid=level-edit-custom-a]").TextContent);
-        Assert.Equal("Mein Burgweg spielen", page.Find("[data-testid=level-play-custom-a]").GetAttribute("aria-label"));
         Assert.Equal("Mein Burgweg bearbeiten", page.Find("[data-testid=level-edit-custom-a]").GetAttribute("aria-label"));
-        Assert.Empty(page.FindAll("[data-testid=level-play-easy-1]"));
         Assert.Empty(page.FindAll("[data-testid=level-edit-easy-1]"));
+        Assert.Empty(page.FindAll("[data-testid^=level-play-]"));
     }
 
     [Fact]
-    public async Task PlayButton_StartsThatLevelAtOnceWithHeroAndName()
+    public async Task Go_StartsTheSelectedCustomLevelWithHeroAndName_AndNamesItOnTheButton()
     {
         await AddCustomLevelsAsync(("custom-a", "Mein Burgweg"));
         var page = Render<StartPage>();
+        Assert.Equal("Freies Feld", page.Find("[data-testid=start-go]").GetAttribute("data-level"));
         page.Find("[data-testid=hero-lisa]").Click();
         page.Find("[data-testid=hero-name]").Input("Anna");
 
-        page.Find("[data-testid=level-play-custom-a]").Click();
+        page.Find("[data-testid=level-card-custom-a]").Click();
+        Assert.Equal("Mein Burgweg", page.Find("[data-testid=start-go]").GetAttribute("data-level"));
+        page.Find("[data-testid=start-go]").Click();
 
         Assert.True(Choice.IsChosen);
         Assert.Equal("custom-a", Choice.LevelId);
