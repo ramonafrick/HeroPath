@@ -97,7 +97,7 @@ public class CustomLevelTests(AppFixture app)
     }
 
     [Fact]
-    public async Task CustomLevelCard_PlayStartsItAtOnce_AndEditOpensTheEditor_AlsoOnAPhone()
+    public async Task CustomLevelCard_EditOpensTheEditor_AndLosStaysInView_OnAPhone()
     {
         Assert.SkipUnless(E2EEnvironment.Enabled, "Set HEROPATH_E2E=1 to run E2E tests.");
 
@@ -112,22 +112,42 @@ public class CustomLevelTests(AppFixture app)
         // "Los!" stays on screen while the child scrolls down to the own levels.
         await page.GetByTestId("start-jump-custom").TapAsync();
         await LayoutAssertions.AssertInViewportAsync(page, "[data-testid=start-go]");
-        await LayoutAssertions.AssertInViewportAsync(page, $"[data-testid=level-play-{LevelId}]");
+        await LayoutAssertions.AssertInViewportAsync(page, $"[data-testid=level-edit-{LevelId}]");
         await Screenshots.CaptureViewportAsync(page, "m8-start-custom-actions.phone.de");
 
         await page.GetByTestId($"level-edit-{LevelId}").TapAsync();
         await Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/editor/" + LevelId + "$"));
         await Expect(page.GetByTestId("editor-panel")).ToBeVisibleAsync();
 
+        Assert.Empty(errors.Errors);
+    }
+
+    [Fact]
+    public async Task OnAPhone_TappingACustomCardSelectsIt_AndTheFixedLosStartsExactlyThatLevel()
+    {
+        Assert.SkipUnless(E2EEnvironment.Enabled, "Set HEROPATH_E2E=1 to run E2E tests.");
+
+        await using var context = await app.NewMobileContextAsync("de-CH", 390, 844);
+        var page = await context.NewPageAsync();
+        var errors = BrowserErrors.Track(page);
+        await page.AddInitScriptAsync(
+            $"if (localStorage.getItem('heropath.levels') === null) localStorage.setItem('heropath.levels', {JsonSerializer.Serialize(StoredLevels)});");
         await page.GotoAsync("/");
         await page.WaitForRenderedAsync("[data-testid=start-page]", errors);
-        await page.GetByTestId($"level-play-{LevelId}").TapAsync();
+
+        await page.GetByTestId("start-jump-custom").TapAsync();
+        await page.GetByTestId($"level-card-{LevelId}").TapAsync();
+        await Expect(page.GetByTestId($"level-card-{LevelId}")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Expect(page.GetByTestId("start-go")).ToHaveAttributeAsync("data-level", LevelName);
+        await Screenshots.CaptureViewportAsync(page, "m8-start-los-level-name.phone.de");
+        await Expect(page.GetByTestId("level-card-free-field")).ToHaveAttributeAsync("aria-pressed", "false");
+
+        await page.GetByTestId("start-go").TapAsync();
         await page.WaitForRenderedAsync("[data-testid=game-board]", errors);
         await Expect(page.GetByTestId("level-name")).ToHaveTextAsync(LevelName);
 
         Assert.Empty(errors.Errors);
     }
-
     [Fact]
     public async Task NoCustomLevels_HideTheSection_AndBrokenStorageDoesNotCrash()
     {

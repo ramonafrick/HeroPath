@@ -2,6 +2,7 @@ using HeroPath.Modules.Game.Application;
 using HeroPath.Modules.Game.UI.Resources;
 using HeroPath.Modules.Levels.Application;
 using HeroPath.Modules.Levels.Domain;
+using HeroPath.Modules.Levels.UI;
 using HeroPath.Modules.Levels.UI.Resources;
 using HeroPath.Shared.UI.Components;
 using HeroPath.Shared.UI.Resources;
@@ -86,12 +87,8 @@ public partial class StartPage : LocalizedComponentBase
 
     private void Build() => Navigation.NavigateTo("editor");
 
-    /// <summary>Starts the given level at once with the hero and name from the form (the buttons on the child's own level cards).</summary>
-    private void Play(string id)
-    {
-        _levelId = id;
-        Go();
-    }
+    /// <summary>Name of the selected level; the pinned «Los!» button on touch screens shows it, so the child sees which level starts.</summary>
+    private string? SelectedLevelName => Progress.Find(_levelId) is { } level ? LevelsLocalizer.NameOf(level) : null;
 
     private void Edit(string id) => Navigation.NavigateTo($"editor/{id}");
 
