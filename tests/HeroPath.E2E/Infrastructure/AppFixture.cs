@@ -79,6 +79,23 @@ public sealed class AppFixture : IAsyncLifetime
             ReducedMotion = reducedMotion ? ReducedMotion.Reduce : ReducedMotion.NoPreference,
         });
 
+    /// <summary>
+    /// Touch phone or tablet: <c>HasTouch</c> and <c>IsMobile</c> (the meta viewport is honoured, <c>page.TapAsync</c> works), a device scale
+    /// factor and reduced motion. Orientation follows the size (width above height means landscape).
+    /// </summary>
+    public Task<IBrowserContext> NewMobileContextAsync(string locale, int width, int height, float deviceScaleFactor = 2, bool reducedMotion = true) =>
+        Browser.NewContextAsync(new()
+        {
+            BaseURL = BaseUrl,
+            Locale = locale,
+            ViewportSize = new() { Width = width, Height = height },
+            ScreenSize = new() { Width = width, Height = height },
+            DeviceScaleFactor = deviceScaleFactor,
+            HasTouch = true,
+            IsMobile = true,
+            ReducedMotion = reducedMotion ? ReducedMotion.Reduce : ReducedMotion.NoPreference,
+        });
+
     private async Task StartHostAsync()
     {
         var project = Path.Combine(E2EEnvironment.RepositoryRoot, "src", "Hosts", "HeroPath.Web");

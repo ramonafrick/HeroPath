@@ -1,0 +1,56 @@
+name: Android build
+
+# Compiles the MAUI host src/Hosts/HeroPath.Maui, which is not part of HeroPath.slnx and therefore not built by ci.yml.
+# No signing, no secrets, no release: it only shows that the host still builds and is formatted (docs/Android.md).
+
+on:
+  pull_request:
+    paths:
+      - "src/Hosts/HeroPath.Maui/**"
+      - "Directory.Packages.props"
+      - "Directory.Build.props"
+      - "global.json"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      # Same commands as android.yml. Workload id maui-android is unverified on the runner (see android.yml).
+      - name: Install the MAUI Android workload
+        run: |
+          dotnet --version
+          dotnet workload install maui-android
+          dotnet workload --info
+
+      - name: Install Android SDK and JDK
+        run: >
+          dotnet build src/Hosts/HeroPath.Maui -t:InstallAndroidDependencies -f net10.0-android
+          "-p:AndroidSdkDirectory=$env:RUNNER_TEMP\android-sdk"
+          "-p:JavaSdkDirectory=$env:RUNNER_TEMP\jdk"
+          -p:AcceptAndroidSDKLicenses=True
+
+      - name: Format check (Maui host)
+        run: dotnet format src/Hosts/HeroPath.Maui/HeroPath.Maui.csproj --verify-no-changes
+
+      - name: Build (Release, unsigned)
+        run: >
+          dotnet build src/Hosts/HeroPath.Maui -f net10.0-android -c Release
+          "-p:AndroidSdkDirectory=$env:RUNNER_TEMP\android-sdk"
+          "-p:JavaSdkDirectory=$env:RUNNER_TEMP\jdk"

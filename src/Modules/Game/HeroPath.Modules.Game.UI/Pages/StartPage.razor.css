@@ -143,6 +143,8 @@
 
 .level-preview {
     display: grid;
+    /* minmax(0, 1fr): an auto track would grow to the fixed board width and stick out of a narrow card, max-width alone does not stop it */
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     width: 100%;
     height: calc(15 * var(--hp-preview-cell));
@@ -278,4 +280,27 @@
 .start-custom-levels,
 .level-card {
     scroll-margin-top: 1rem;
+}
+
+/* Landscape phones and small tablets (M7 S2b): below 60rem the page used one tall column, so the level cards were far below the
+   hero choice. Landscape from 40rem on gets the two columns of the wide layout with smaller figures and previews. Touch screens only
+   (a window with a mouse keeps the layout it had before), and the orientation comes from the device screen, so a soft keyboard that
+   shrinks the viewport of a portrait tablet does not flip it. */
+@media (min-width: 40rem) and (max-width: 59.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) {
+    .start-page {
+        grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+        align-items: start;
+        gap: 0.75rem 1.5rem;
+        padding: 0.75rem max(1rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .hero-card-figure {
+        width: 4.5rem;
+        height: 4.5rem;
+    }
+
+    .level-cards {
+        --hp-preview-cell: 0.875rem;
+        grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    }
 }

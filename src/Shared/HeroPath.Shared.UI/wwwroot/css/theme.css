@@ -41,11 +41,30 @@
     --hp-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 html, body {
     margin: 0;
     background: var(--hp-background);
     color: var(--hp-text);
     font-family: var(--hp-font);
+}
+
+button, select, summary, a {
+    touch-action: manipulation;
+}
+
+@media (hover: none) {
+    button, select, summary, a {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    button:active:not(:disabled) {
+        filter: brightness(0.9);
+    }
 }
 
 button {
@@ -70,4 +89,10 @@ button {
 
 h1[tabindex="-1"]:focus {
     outline: none;
+}
+
+@media (min-width: 40rem) and (max-width: 81.99rem) and (min-device-aspect-ratio: 1/1) and (pointer: coarse) and (max-height: 31rem) {
+    :root {
+        --hp-header-height: 3.25rem;
+    }
 }
