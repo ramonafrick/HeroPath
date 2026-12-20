@@ -100,7 +100,7 @@ await host.RunAsync();
 ## Accessibility (for kids, but it applies to all)
 
 - Real `<button>` elements for all actions (keyboard-accessible by default), visible focus.
-- A `<button>` may contain only phrasing content (no `<div>`, no `GameBoard`). For a clickable card with block content use a `<div>` card with a real button whose `::after` is stretched over the card (StartPage level cards).
+- A `<button>` may contain only phrasing content (no `<div>`, no `GameBoard`). For a clickable card with block content use a `<div>` card with a real button whose `::after` is stretched over the card (StartPage level cards). Further buttons on such a card (the custom level cards get Â«PlayÂ» and Â«EditÂ») need `position: relative; z-index: 1`, or the stretched `::after` takes their taps. On touch phones held upright (`max-device-aspect-ratio: 99/100`, `pointer: coarse`, under 60rem) the Â«Los!Â» button of the start page is `position: fixed` at the bottom; do not switch it by input focus, the layout would shift under the finger when a tap blurs the field.
 - Start and goal distinguishable by **pattern and shape**, not just colour.
 - Localized `aria-label`/`<title>` on blocks and SVGs.
 

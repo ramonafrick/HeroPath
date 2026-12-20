@@ -279,6 +279,52 @@ public class StartPageTests : CultureBunitContext
     }
 
     [Fact]
+    public async Task Render_OnlyCustomLevelCardsHavePlayAndEditButtons()
+    {
+        await AddCustomLevelsAsync(("custom-a", "Mein Burgweg"));
+
+        var page = Render<StartPage>();
+
+        Assert.Equal("Spielen", page.Find("[data-testid=level-play-custom-a]").TextContent);
+        Assert.Equal("Bearbeiten", page.Find("[data-testid=level-edit-custom-a]").TextContent);
+        Assert.Equal("Mein Burgweg spielen", page.Find("[data-testid=level-play-custom-a]").GetAttribute("aria-label"));
+        Assert.Equal("Mein Burgweg bearbeiten", page.Find("[data-testid=level-edit-custom-a]").GetAttribute("aria-label"));
+        Assert.Empty(page.FindAll("[data-testid=level-play-easy-1]"));
+        Assert.Empty(page.FindAll("[data-testid=level-edit-easy-1]"));
+    }
+
+    [Fact]
+    public async Task PlayButton_StartsThatLevelAtOnceWithHeroAndName()
+    {
+        await AddCustomLevelsAsync(("custom-a", "Mein Burgweg"));
+        var page = Render<StartPage>();
+        page.Find("[data-testid=hero-lisa]").Click();
+        page.Find("[data-testid=hero-name]").Input("Anna");
+
+        page.Find("[data-testid=level-play-custom-a]").Click();
+
+        Assert.True(Choice.IsChosen);
+        Assert.Equal("custom-a", Choice.LevelId);
+        Assert.Equal(HeroAvatar.Lisa, Choice.Avatar);
+        Assert.Equal("Anna", Choice.Name);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        Assert.Equal(navigation.BaseUri + "play", navigation.Uri);
+    }
+
+    [Fact]
+    public async Task EditButton_OpensThatLevelInTheEditor_WithoutChoosingAHero()
+    {
+        await AddCustomLevelsAsync(("custom-a", "Mein Burgweg"));
+        var page = Render<StartPage>();
+
+        page.Find("[data-testid=level-edit-custom-a]").Click();
+
+        Assert.False(Choice.IsChosen);
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        Assert.Equal(navigation.BaseUri + "editor/custom-a", navigation.Uri);
+    }
+
+    [Fact]
     public void Render_WithoutCustomLevels_HasNoJumpLink()
     {
         var page = Render<StartPage>();

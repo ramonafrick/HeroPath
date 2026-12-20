@@ -215,6 +215,42 @@
     border-radius: 0.75rem;
 }
 
+/* The buttons of a custom level card sit above the invisible overlay of .level-card-button, so they get their own taps. */
+.level-card-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.level-action {
+    flex: 1 1 0;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    font: inherit;
+    font-weight: 700;
+    color: var(--hp-text);
+    background: var(--hp-surface);
+    border: 3px solid var(--hp-outline);
+    border-radius: 0.625rem;
+    cursor: pointer;
+}
+
+.level-play {
+    color: var(--hp-on-accent);
+    background: var(--hp-accent);
+}
+
+.level-action:hover {
+    filter: brightness(1.25);
+}
+
+.level-action:focus-visible {
+    outline: 4px solid var(--hp-focus);
+    outline-offset: 2px;
+}
+
 .level-card-button:focus-visible {
     outline: none;
 }
@@ -302,5 +338,22 @@
     .level-cards {
         --hp-preview-cell: 0.875rem;
         grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    }
+}
+
+/* Phones and small tablets held upright (touch only): the hero choice is at the top and the level cards far below, so "Los!" stays at the
+   bottom edge of the screen. The page gets room at the bottom so nothing is hidden behind it.
+   A window with a mouse keeps the layout it had. */
+@media (max-width: 59.99rem) and (max-device-aspect-ratio: 99/100) and (pointer: coarse) {
+    .start-page {
+        padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .start-go {
+        position: fixed;
+        z-index: 5;
+        inset-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
+        bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+        box-shadow: 0 0 0 4px var(--hp-surface);
     }
 }
